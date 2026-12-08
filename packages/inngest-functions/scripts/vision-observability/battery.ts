@@ -69,6 +69,10 @@ async function main() {
   const label = arg('label', `bateria-${new Date().toISOString()}`) ?? ''
   const maxCost = Number(arg('max-cost', '3'))
   const writeDb = flag('write-db')
+  // Correções do Luan (08/12/2026), cumulativas: 0 = como o app hoje; 1 = json_schema
+  // estrito + seed/top_p; 2 = + escolha entre candidatos do catálogo; 3 = + faixa de gramas.
+  const corrections = Number(arg('correcoes', '0'))
+  if (![0, 1, 2, 3].includes(corrections)) throw new Error('--correcoes 0..3')
   const apiKey = process.env.OPENROUTER_API_KEY
   if (!photos) throw new Error('--photos <pasta> é obrigatório')
   if (!apiKey) throw new Error('OPENROUTER_API_KEY ausente')
@@ -97,6 +101,7 @@ async function main() {
     nutrition_label_model: config.nutrition_label_model ?? null,
     meal_confidence_threshold: threshold,
     git_sha: process.env.GIT_COMMIT_SHA ?? null,
+    luan_corrections: corrections,
   }
   writeFileSync(join(out, 'versions.json'), `${JSON.stringify({ ...versions, cases }, null, 2)}\n`)
   console.log(
@@ -122,6 +127,7 @@ async function main() {
         model,
         nutritionLabelModel: config.nutrition_label_model,
         prompts: config.prompts,
+        ...(corrections >= 1 ? { conversationMealContract: 'strict-json-schema-v1' as const } : {}),
       })
       let result: unknown = null
       let errorCategory: string | null = null

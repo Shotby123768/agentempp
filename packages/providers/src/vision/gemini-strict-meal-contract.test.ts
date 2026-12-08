@@ -1,0 +1,174 @@
+/**
+ * Correção 1 do Luan (08/12/2026): saída de refeição do Flow com json_schema
+ * estrito, personal_portion_scope obrigatório, um reenvio, seed/top_p fixos e
+ * nenhuma confiança zerada só porque o campo faltou.
+ *
+ * As respostas da maçã abaixo são as EXATAS gravadas na bateria de 08/12
+ * (pacote-luan-bateria-2026-12-08, maca-qa-original.jpg): uma com o campo e
+ * uma das 226/359 sem o campo.
+ */
+import { describe, expect, it, vi } from 'vitest'
+import {
+  CONVERSATION_MEAL_JSON_SCHEMA,
+  CONVERSATION_VISION_SAMPLING,
+  conversationImageFailureCategory,
+  GeminiVision,
+  strictMealOutputProblem,
+} from './gemini.js'
+
+const MACA_COM_ESCOPO =
+  '{   "items": [     {       "name": "maçã",       "quantity_g_estimate": 150,       "confidence": 0.98     }   ],   "meal_context": "fruta / lanche saudável",   "nutrition_label_visible": false,   "shared_preparation": null,   "personal_portion_scope": "single" }'
+const MACA_SEM_ESCOPO =
+  '{   "items": [     {       "name": "maçã",       "quantity_g_estimate": 150,       "confidence": 0.98     }   ],   "meal_context": "lanche com fruta",   "nutrition_label_visible": false }'
+
+type Reply = string | { content: string; finish_reason?: string }
+
+function fixture(replies: Reply[], strict = true) {
+  const vision = new GeminiVision({
+    apiKey: 'synthetic-vision-key',
+    model: 'google/gemini-3.8-flash',
+    ...(strict ? { conversationMealContract: 'strict-json-schema-v1' as const } : {}),
+  })
+  const create = vi.fn().mockImplementation(async () => {
+    const next = replies.shift() ?? 'unexpected extra request'
+    const reply = typeof next === 'string' ? { content: next } : next
+    return {
+      choices: [
+        { message: { content: reply.content }, finish_reason: reply.finish_reason ?? 'stop' },
+      ],
+      usage: { prompt_tokens: 10, completion_tokens: 5 },
+    }
+  })
+  ;(vision as unknown as { client: { chat: { completions: { create: typeof create } } } }).client =
+    { chat: { completions: { create } } }
+  return { vision, create }
+}
+
+const image = 'data:image/jpeg;base64,synthetic-fixture'
+const read = (h: ReturnType<typeof fixture>) =>
+  h.vision.analyzeConversationImage(image, { purposeEnabled: () => true })
+
+describe('correção 1 — contrato estrito da refeição do Flow', () => {
+  it('envia json_schema estrito com personal_portion_scope obrigatório e o enum do app', async () => {
+    const h = fixture(['meal', MACA_COM_ESCOPO])
+    await read(h)
+    const meal = h.create.mock.calls[1]?.[0]
+    expect(meal.response_format.type).toBe('json_schema')
+    expect(meal.response_format.json_schema.strict).toBe(true)
+    expect(meal.response_format.json_schema.schema.required).toContain('personal_portion_scope')
+    expect(meal.response_format.json_schema.schema.properties.personal_portion_scope.enum).toEqual([
+      'single',
+      'multiple',
+      'shared',
+      'unclear',
+    ])
+    expect(meal.response_format.json_schema).toEqual(CONVERSATION_MEAL_JSON_SCHEMA)
+  })
+
+  it('fixa e registra seed e top_p em todas as chamadas da foto', async () => {
+    const h = fixture(['meal', MACA_COM_ESCOPO])
+    await read(h)
+    expect(h.create).toHaveBeenCalledTimes(2)
+    for (const call of h.create.mock.calls) {
+      expect(call[0].seed).toBe(CONVERSATION_VISION_SAMPLING.seed)
+      expect(call[0].top_p).toBe(CONVERSATION_VISION_SAMPLING.top_p)
+      expect(call[0].temperature).toBe(0)
+    }
+  })
+
+  it('desligado (padrão do app), a requisição continua exatamente a de antes', async () => {
+    const h = fixture(['meal', MACA_SEM_ESCOPO], false)
+    const result = await read(h)
+    const [classify, meal] = h.create.mock.calls.map((c) => c[0])
+    expect(meal.response_format).toEqual({ type: 'json_object' })
+    for (const body of [classify, meal]) {
+      expect(body).not.toHaveProperty('seed')
+      expect(body).not.toHaveProperty('top_p')
+    }
+    // O comportamento antigo: sem o campo, confiança 0 (pergunta a porção).
+    expect(result).toMatchObject({ analysis: { items: [{ name: 'maçã', confidence: 0 }] } })
+  })
+
+  it('golden maçã 08/12: resposta exata com o campo → 150 g, confiança 0,98, uma chamada', async () => {
+    const h = fixture(['meal', MACA_COM_ESCOPO])
+    expect(await read(h)).toMatchObject({
+      status: 'ready',
+      analysis: { items: [{ name: 'maçã', quantity_g_estimate: 150, confidence: 0.98 }] },
+    })
+    expect(h.create).toHaveBeenCalledTimes(2)
+  })
+
+  it('golden maçã 08/12: resposta exata SEM o campo → reenvia uma vez e usa a segunda', async () => {
+    const h = fixture([MACA_SEM_ESCOPO, MACA_COM_ESCOPO])
+    const meal = await h.vision.analyzeMeal(image, undefined, undefined, 'conversation')
+    expect(meal.items).toEqual([{ name: 'maçã', quantity_g_estimate: 150, confidence: 0.98 }])
+    expect(meal.strict_contract).toEqual({
+      resent_for: 'missing_scope',
+      portion_scope_missing: false,
+    })
+  })
+
+  it('campo ausente mesmo após o reenvio: NÃO zera a confiança e não reenvia de novo', async () => {
+    const h = fixture(['meal', MACA_SEM_ESCOPO, MACA_SEM_ESCOPO, 'extra'])
+    const result = await read(h)
+    expect(result).toMatchObject({
+      status: 'ready',
+      analysis: { items: [{ name: 'maçã', quantity_g_estimate: 150, confidence: 0.98 }] },
+    })
+    expect(h.create).toHaveBeenCalledTimes(3)
+  })
+
+  it('"unclear" declarado pelo modelo continua pedindo a porção, como antes', async () => {
+    const unclear = JSON.stringify({
+      items: [
+        { name: 'arroz branco cozido', quantity_g_estimate: 150, confidence: 0.9 },
+        { name: 'feijão carioca cozido', quantity_g_estimate: 100, confidence: 0.9 },
+      ],
+      meal_context: 'almoço',
+      nutrition_label_visible: false,
+      shared_preparation: null,
+      personal_portion_scope: 'unclear',
+    })
+    const h = fixture(['meal', unclear])
+    expect(await read(h)).toMatchObject({
+      analysis: { items: [{ confidence: 0 }, { confidence: 0 }] },
+    })
+    expect(h.create).toHaveBeenCalledTimes(2)
+    // Item único "unclear" (a banca de bananas): vira preparo sem gramas, como antes.
+    const single = fixture(['meal', MACA_COM_ESCOPO.replace('"single"', '"unclear"')])
+    expect(await read(single)).toMatchObject({
+      analysis: { items: [{ name: 'maçã', quantity_g_estimate: 0 }] },
+    })
+  })
+
+  it('resposta truncada duas vezes: falha com a categoria de antes, sem terceira chamada', async () => {
+    const truncated = { content: '{"items": [', finish_reason: 'length' }
+    const h = fixture(['meal', truncated, truncated, MACA_COM_ESCOPO])
+    const error = await read(h).catch((e: unknown) => e)
+    expect(conversationImageFailureCategory(error)).toEqual({ category: 'provider_meal_truncated' })
+    expect(h.create).toHaveBeenCalledTimes(3)
+  })
+
+  it('resposta truncada uma vez: o reenvio recupera a leitura', async () => {
+    const h = fixture([
+      'meal',
+      { content: '{"items": [', finish_reason: 'length' },
+      MACA_COM_ESCOPO,
+    ])
+    expect(await read(h)).toMatchObject({ status: 'ready' })
+    expect(h.create).toHaveBeenCalledTimes(3)
+  })
+
+  it('a validação local reconhece cada problema', () => {
+    expect(strictMealOutputProblem(MACA_COM_ESCOPO, 'stop')).toBeNull()
+    expect(strictMealOutputProblem(MACA_SEM_ESCOPO, 'stop')).toBe('missing_scope')
+    expect(strictMealOutputProblem(MACA_COM_ESCOPO.replace('"single"', '"todos"'), 'stop')).toBe(
+      'missing_scope',
+    )
+    expect(strictMealOutputProblem('não é json', 'stop')).toBe('invalid_json')
+    expect(strictMealOutputProblem('{"personal_portion_scope":"single"}', 'stop')).toBe(
+      'invalid_items',
+    )
+    expect(strictMealOutputProblem(MACA_COM_ESCOPO, 'length')).toBe('truncated')
+  })
+})

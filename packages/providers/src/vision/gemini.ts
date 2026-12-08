@@ -40,9 +40,103 @@ class ConversationImageOutputError extends Error {
       | 'provider_meal_truncated'
       | 'provider_meal_invalid',
     message: string,
+    /** The strict contract already resent this request once: do not resend again. */
+    readonly resent = false,
   ) {
     super(message)
   }
+}
+
+/**
+ * Correção 1 do Luan (08/12/2026): contrato estrito da saída de refeição do
+ * Flow. Desligado por padrão; só vale quem passa
+ * `conversationMealContract: 'strict-json-schema-v1'` (hoje, só a bateria).
+ */
+export const CONVERSATION_MEAL_STRICT_CONTRACT = 'strict-json-schema-v1' as const
+
+/** O mesmo enum que o app já usa (`personal_portion_scope`). */
+export const PERSONAL_PORTION_SCOPES = ['single', 'multiple', 'shared', 'unclear'] as const
+export type PersonalPortionScope = (typeof PERSONAL_PORTION_SCOPES)[number]
+
+/** Amostragem fixa, enviada e registrada em todas as chamadas da foto do Flow. */
+export const CONVERSATION_VISION_SAMPLING = Object.freeze({ seed: 20261208, top_p: 0.1 })
+
+/**
+ * Esquema da refeição do Flow. Todos os campos que o prompt pede são
+ * obrigatórios, inclusive `personal_portion_scope`. `shared_preparation`
+ * continua anulável, como no prompt.
+ */
+export const CONVERSATION_MEAL_JSON_SCHEMA = Object.freeze({
+  name: 'flow_meal_reading_v1',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            name: { type: 'string' },
+            quantity_g_estimate: { type: 'number' },
+            confidence: { type: 'number' },
+          },
+          required: ['name', 'quantity_g_estimate', 'confidence'],
+        },
+      },
+      meal_context: { type: 'string' },
+      nutrition_label_visible: { type: 'boolean' },
+      shared_preparation: {
+        anyOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            properties: { name: { type: 'string' }, confidence: { type: 'number' } },
+            required: ['name', 'confidence'],
+          },
+          { type: 'null' },
+        ],
+      },
+      personal_portion_scope: { type: 'string', enum: [...PERSONAL_PORTION_SCOPES] },
+    },
+    required: [
+      'items',
+      'meal_context',
+      'nutrition_label_visible',
+      'shared_preparation',
+      'personal_portion_scope',
+    ],
+  },
+})
+
+export type StrictMealOutputProblem =
+  | 'truncated'
+  | 'invalid_json'
+  | 'invalid_items'
+  | 'missing_scope'
+
+/** Validação local do contrato estrito (o provedor pode ignorar o esquema). */
+export function strictMealOutputProblem(
+  content: string,
+  finishReason: string | null | undefined,
+): StrictMealOutputProblem | null {
+  if (finishReason === 'length') return 'truncated'
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(content)
+  } catch {
+    return 'invalid_json'
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'invalid_json'
+  const record = parsed as Record<string, unknown>
+  if (!Array.isArray(record.items)) return 'invalid_items'
+  if (record.items.length > 0 && normalizeMealOutputItems(record.items).length === 0)
+    return 'invalid_items'
+  if (!(PERSONAL_PORTION_SCOPES as readonly unknown[]).includes(record.personal_portion_scope))
+    return 'missing_scope'
+  return null
 }
 
 /** Safe telemetry for a failed photo. Never return upstream messages or headers. */
@@ -71,6 +165,13 @@ export interface VisionConfig {
    * `model` default. */
   nutritionLabelModel?: string
   heliconeApiKey?: string
+  /**
+   * Correção 1 (Luan, 08/12/2026), desligada por padrão: na foto do Flow,
+   * `json_schema` estrito com `personal_portion_scope` obrigatório, um
+   * reenvio se a resposta vier inválida, seed/top_p fixos e nenhuma
+   * confiança zerada só porque o campo faltou.
+   */
+  conversationMealContract?: typeof CONVERSATION_MEAL_STRICT_CONTRACT
 }
 
 export type VisionImageType = 'meal' | 'body' | 'scale' | 'nutrition_label' | 'equipment' | 'other'
@@ -90,6 +191,14 @@ export interface VisionMealAnalysis {
   nutrition_label?: VisionNutritionLabelAnalysis
   /** Falha do OCR secundário. Mantém a refeição utilizável, mas permite fail-closed no caller. */
   nutrition_label_error?: string
+  /**
+   * Só no contrato estrito: o problema da primeira resposta que causou o
+   * reenvio e se `personal_portion_scope` ainda faltou depois dele.
+   */
+  strict_contract?: {
+    resent_for: StrictMealOutputProblem | null
+    portion_scope_missing: boolean
+  }
   raw_response: string
   promptTokens: number
   completionTokens: number
@@ -565,8 +674,13 @@ export class GeminiVision {
   /** Modelo específico pra nutrition_label (fallback pro `model` se omitido). */
   private nutritionLabelModel: string
   private prompts: Required<VisionPromptOverrides>
+  private conversationMealContract: typeof CONVERSATION_MEAL_STRICT_CONTRACT | null
 
   constructor(cfg: VisionConfig & { prompts?: VisionPromptOverrides }) {
+    this.conversationMealContract =
+      cfg.conversationMealContract === CONVERSATION_MEAL_STRICT_CONTRACT
+        ? CONVERSATION_MEAL_STRICT_CONTRACT
+        : null
     this.client = new OpenAI({
       ...(cfg.fetch ? { fetch: cfg.fetch } : {}),
       apiKey: cfg.apiKey,
@@ -699,6 +813,7 @@ export class GeminiVision {
       }
     }
     current()
+    const sampling = this.conversationMealContract ? CONVERSATION_VISION_SAMPLING : {}
     const userMessage = options.userMessage,
       requestOptions = Object.freeze({
         timeout: 12_000,
@@ -717,7 +832,8 @@ export class GeminiVision {
             error instanceof OpenAI.APIConnectionError ||
             error instanceof OpenAI.InternalServerError ||
             (error instanceof ConversationImageOutputError &&
-              error.category !== 'provider_classification_truncated')
+              error.category !== 'provider_classification_truncated' &&
+              !error.resent)
           )
         )
           throw error
@@ -731,6 +847,7 @@ export class GeminiVision {
           {
             model: this.model,
             temperature: 0,
+            ...sampling,
             ...(this.model === 'google/gemini-3.8-flash'
               ? // Gemini 3 counts thinking and the visible label together.
                 { max_tokens: 512, reasoning: { effort: 'minimal', exclude: true } }
@@ -791,6 +908,7 @@ export class GeminiVision {
             {
               model: this.model,
               temperature: 0,
+              ...sampling,
               max_tokens: 512,
               ...(this.model === 'google/gemini-3.8-flash'
                 ? { reasoning: { effort: 'minimal', exclude: true } }
@@ -895,30 +1013,54 @@ export class GeminiVision {
       purpose === 'conversation'
         ? `${this.prompts.meal}\n\n${CONVERSATION_MEAL_VISUAL_CHECK}`
         : this.prompts.meal
-    const completion = await this.client.chat.completions.create(
-      {
-        model: this.model,
-        temperature: purpose === 'conversation' ? 0 : 0.2,
-        max_tokens: 2048,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          {
-            role: 'user',
-            content: [
-              { type: 'image_url', image_url: { url: imageUrl } },
-              {
-                type: 'text',
-                text: userMessage
-                  ? `Mensagem do usuário junto com a foto: "${userMessage}"\n\nIdentifique os alimentos.`
-                  : 'Identifique os alimentos visíveis nesta refeição.',
-              },
-            ],
-          },
-        ],
-      },
-      requestOptions,
-    )
+    const strict = purpose === 'conversation' && this.conversationMealContract !== null
+    const request = () =>
+      this.client.chat.completions.create(
+        {
+          model: this.model,
+          temperature: purpose === 'conversation' ? 0 : 0.2,
+          max_tokens: 2048,
+          ...(strict
+            ? {
+                ...CONVERSATION_VISION_SAMPLING,
+                response_format: {
+                  type: 'json_schema' as const,
+                  json_schema: structuredClone(CONVERSATION_MEAL_JSON_SCHEMA) as unknown as {
+                    name: string
+                    strict: boolean
+                    schema: Record<string, unknown>
+                  },
+                },
+              }
+            : { response_format: { type: 'json_object' as const } }),
+          messages: [
+            { role: 'system', content: systemPrompt },
+            {
+              role: 'user',
+              content: [
+                { type: 'image_url', image_url: { url: imageUrl } },
+                {
+                  type: 'text',
+                  text: userMessage
+                    ? `Mensagem do usuário junto com a foto: "${userMessage}"\n\nIdentifique os alimentos.`
+                    : 'Identifique os alimentos visíveis nesta refeição.',
+                },
+              ],
+            },
+          ],
+        },
+        requestOptions,
+      )
+    let completion = await request()
+    // Contrato estrito: valida e reenvia UMA vez. Depois disso segue com o que
+    // veio; um personal_portion_scope ausente nunca zera a confiança.
+    let resentFor: StrictMealOutputProblem | null = null
+    if (strict) {
+      const first = completion.choices[0]
+      resentFor = strictMealOutputProblem(first?.message?.content ?? '', first?.finish_reason)
+      if (resentFor && !requestOptions?.signal?.aborted) completion = await request()
+      else resentFor = null
+    }
     const choice = completion.choices[0]
     const raw = choice?.message?.content ?? ''
     const parsed = parseJsonLoose(raw)
@@ -932,12 +1074,14 @@ export class GeminiVision {
         throw new ConversationImageOutputError(
           'provider_meal_truncated',
           'Conversation meal analysis incomplete',
+          resentFor !== null,
         )
       }
       if (!rawItems || (rawItems.length > 0 && itemsRaw.length === 0)) {
         throw new ConversationImageOutputError(
           'provider_meal_invalid',
           'Conversation meal analysis invalid',
+          resentFor !== null,
         )
       }
     } else if (Object.keys(parsed).length === 0) {
@@ -1018,7 +1162,17 @@ export class GeminiVision {
         normalizedLabelEvidence,
       )
     let unassignedPortionContext: string | undefined
-    if (purpose === 'conversation' && !nutritionLabelVisible && items.length > 0) {
+    const portionScopeMissing =
+      strict &&
+      !(PERSONAL_PORTION_SCOPES as readonly unknown[]).includes(parsed.personal_portion_scope)
+    if (
+      purpose === 'conversation' &&
+      !nutritionLabelVisible &&
+      items.length > 0 &&
+      // Contrato estrito: campo ausente mesmo após o reenvio não é "porção
+      // não verificada"; os itens mantêm a confiança que o modelo deu.
+      !portionScopeMissing
+    ) {
       switch (parsed.personal_portion_scope) {
         case 'single':
           break
@@ -1075,6 +1229,9 @@ export class GeminiVision {
           ? UNVERIFIED_SERVING_CONTEXT
           : (unassignedPortionContext ?? meal_context),
       nutrition_label_visible: nutritionLabelVisible,
+      ...(strict
+        ? { strict_contract: { resent_for: resentFor, portion_scope_missing: portionScopeMissing } }
+        : {}),
       raw_response: raw,
       promptTokens: completion.usage?.prompt_tokens ?? 0,
       completionTokens: completion.usage?.completion_tokens ?? 0,
