@@ -16,6 +16,7 @@ import {
   type CatalogueCandidateChooser,
   calcVisionMealWithCatalogueChoice,
 } from '@mpp/agent/vision-catalogue-choice'
+import { applyVisionGramsRange } from '@mpp/agent/vision-grams-range'
 import type { VisionCatalogueChoice } from '@mpp/agent/vision-catalogue-choice'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -45,6 +46,8 @@ export async function resolveReading(
   qaUser: string,
   /** Correção 2: sinônimos + escolha entre candidatos. Ausente = como o app hoje. */
   catalogueChoice?: { chooser: CatalogueCandidateChooser | null },
+  /** Correção 3: faixa de gramas por categoria. Falso = como o app hoje. */
+  gramsRange = false,
 ): Promise<Row | null> {
   const normalized = (row.items as NormalizedItem[] | undefined) ?? []
   const drafts = draftFromVisionItems(
@@ -70,7 +73,17 @@ export async function resolveReading(
     versions: row.versions,
   }
   const priced = drafts.filter((d) => d.quantity_g !== null && d.quantity_g > 0)
-  const inputs = priced.map((d) => ({ food_name: d.name, quantity_g: d.quantity_g as number }))
+  // Correção 3: o que sai da faixa é limitado e marcado "ajustado", com o valor
+  // original preservado no item.
+  const ranges = priced.map((d) =>
+    gramsRange
+      ? applyVisionGramsRange({ name: d.name, quantity_g: d.quantity_g, count: d.count })
+      : null,
+  )
+  const inputs = priced.map((d, i) => ({
+    food_name: d.name,
+    quantity_g: (ranges[i]?.quantity_g ?? d.quantity_g) as number,
+  }))
   const reviewOnly = drafts
     .filter((d) => !priced.includes(d))
     .map((d) => ({
@@ -125,6 +138,13 @@ export async function resolveReading(
         ...(choice ? { canonical_label: choice.canonical, catalogue_choice: choice } : {}),
         count: draft?.count ?? null,
         grams: input?.quantity_g ?? null,
+        ...(ranges[at]
+          ? {
+              grams_adjusted: ranges[at]?.adjusted ?? false,
+              grams_original: ranges[at]?.original_g ?? null,
+              grams_range: ranges[at],
+            }
+          : {}),
         grams_resolved: item.quantity_g,
         review_reason: draft?.review_reason ?? null,
         confidence: draft?.confidence ?? null,

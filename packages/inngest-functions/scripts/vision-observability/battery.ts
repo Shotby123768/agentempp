@@ -188,6 +188,7 @@ async function main() {
         chooserVision
           ? { chooser: (request) => chooserVision.chooseCatalogueCandidate(request) }
           : undefined,
+        corrections >= 3,
       )
       const choiceCalls = chooserVision ? await choiceRecorder.calls() : []
       const choiceCost = choiceCalls.reduce((sum, call) => sum + Number(call.cost_usd ?? 0), 0)
