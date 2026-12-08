@@ -22,7 +22,8 @@
     "./registration-feedback-v3": "./src/registration-feedback-v3.ts",
     "./conversation-meal-intent": "./src/conversation-meal-intent.ts",
     "./reevaluation-photo-disposition": "./src/reevaluation-photo-disposition.ts",
-    "./supabase-reevaluation-photo-disposition": "./src/supabase-reevaluation-photo-disposition.ts"
+    "./supabase-reevaluation-photo-disposition": "./src/supabase-reevaluation-photo-disposition.ts",
+    "./vision-catalogue-choice": "./src/vision-catalogue-choice.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

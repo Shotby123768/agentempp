@@ -12,6 +12,11 @@
  */
 import { calcMealMacros, draftFromVisionItems } from '@mpp/agent'
 import { observeCatalogueLookups } from '@mpp/agent/catalogue-observation'
+import {
+  type CatalogueCandidateChooser,
+  calcVisionMealWithCatalogueChoice,
+} from '@mpp/agent/vision-catalogue-choice'
+import type { VisionCatalogueChoice } from '@mpp/agent/vision-catalogue-choice'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 type Row = Record<string, unknown>
@@ -38,6 +43,8 @@ export async function resolveReading(
   row: Row,
   threshold: number,
   qaUser: string,
+  /** Correção 2: sinônimos + escolha entre candidatos. Ausente = como o app hoje. */
+  catalogueChoice?: { chooser: CatalogueCandidateChooser | null },
 ): Promise<Row | null> {
   const normalized = (row.items as NormalizedItem[] | undefined) ?? []
   const drafts = draftFromVisionItems(
@@ -81,15 +88,30 @@ export async function resolveReading(
   if (inputs.length === 0)
     return { ...base, status: 'needs_quantity', kcal_saved: null, items: reviewOnly }
   try {
-    const { result: calc, lookups } = await observeCatalogueLookups(() =>
-      calcMealMacros(calcClient as never, inputs, 'BR', qaUser, {
-        consumptionPolicy: 'consumed-meal-v1',
-      }),
-    )
+    const options = { consumptionPolicy: 'consumed-meal-v1' as const }
+    const {
+      result: { calc, usedInputs, choices },
+      lookups,
+    } = await observeCatalogueLookups(async () => {
+      if (!catalogueChoice) {
+        const calc = await calcMealMacros(calcClient as never, inputs, 'BR', qaUser, options)
+        return { calc, usedInputs: inputs, choices: [] as VisionCatalogueChoice[] }
+      }
+      const run = await calcVisionMealWithCatalogueChoice(
+        calcClient as never,
+        inputs,
+        'BR',
+        qaUser,
+        options,
+        catalogueChoice.chooser,
+      )
+      return { calc: run.result, usedInputs: run.inputs, choices: run.choices }
+    })
     const items: Row[] = calc.items.map((item, index) => {
       const at = calc.input_indexes?.[index]?.[0] ?? index
-      const input = inputs[at]
+      const input = usedInputs[at]
       const draft = priced[at]
+      const choice = choices[at] ?? null
       const lookup =
         lookups.find(
           (l) =>
@@ -99,7 +121,8 @@ export async function resolveReading(
         lookups.find((l) => l.query === item.food_name || l.query === input?.food_name) ??
         null
       return {
-        label: input?.food_name ?? item.food_name,
+        label: choice?.label ?? input?.food_name ?? item.food_name,
+        ...(choice ? { canonical_label: choice.canonical, catalogue_choice: choice } : {}),
         count: draft?.count ?? null,
         grams: input?.quantity_g ?? null,
         grams_resolved: item.quantity_g,
@@ -116,7 +139,7 @@ export async function resolveReading(
               : null,
         kcal_computed: item.kcal,
         similarity: item.similarity,
-        rule_applied: item.source,
+        rule_applied: choice?.decision === 'ai_choice' ? 'ai_choice' : item.source,
       }
     })
     const ids = items

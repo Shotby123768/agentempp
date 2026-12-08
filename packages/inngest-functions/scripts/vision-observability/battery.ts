@@ -167,9 +167,40 @@ async function main() {
       spent += Number(row.cost_usd ?? 0)
 
       // Resolução no catálogo com o mesmo mapeamento do app (draftFromVisionItems).
-      const resolution = await resolveReading(client, calcClient, row, threshold, qaUser)
+      // Correção 2: a IA só entra quando o catálogo não deu referência; essas
+      // chamadas ficam em `choice_calls` e o custo delas entra no da leitura.
+      const choiceRecorder = createVisionCallRecorder(globalThis.fetch)
+      const chooserVision =
+        corrections >= 2
+          ? new GeminiVision({
+              fetch: choiceRecorder.fetch,
+              apiKey,
+              model,
+              prompts: config.prompts,
+            })
+          : null
+      const resolution = await resolveReading(
+        client,
+        calcClient,
+        row,
+        threshold,
+        qaUser,
+        chooserVision
+          ? { chooser: (request) => chooserVision.chooseCatalogueCandidate(request) }
+          : undefined,
+      )
+      const choiceCalls = chooserVision ? await choiceRecorder.calls() : []
+      const choiceCost = choiceCalls.reduce((sum, call) => sum + Number(call.cost_usd ?? 0), 0)
+      if (choiceCalls.length) {
+        spent += choiceCost
+        row.cost_usd = Number(row.cost_usd ?? 0) + choiceCost
+      }
 
-      const line = { ...row, outcomes: resolution ? [resolution] : [] }
+      const line = {
+        ...row,
+        ...(chooserVision ? { choice_calls: choiceCalls, choice_cost_usd: choiceCost } : {}),
+        outcomes: resolution ? [resolution] : [],
+      }
       lines.push(line)
       writeFileSync(jsonl, `${JSON.stringify(line)}\n`, { flag: 'a' })
       if (writeDb) {

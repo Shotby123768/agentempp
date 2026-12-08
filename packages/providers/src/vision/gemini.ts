@@ -32,6 +32,7 @@ import {
   SHARED_PREPARATION_MISSING_QUANTITY,
   UNVERIFIED_SERVING_CONTEXT,
 } from './conversation-photo-serving.js'
+import { CATALOGUE_CHOICE_SCHEMA_NAME } from './vision-reading-recorder.js'
 
 class ConversationImageOutputError extends Error {
   constructor(
@@ -534,6 +535,12 @@ const CONVERSATION_MEAL_VISUAL_CHECK = `# Inspeção de ingredientes nas fotos d
 - Quando servir um bolinho de acarajé e acompanhamentos em porções distintas, descreva só a massa frita como "bolinho de acarajé" e estime seu peso sem os acompanhamentos. Liste vatapá, caruru, camarão seco e vinagrete separadamente apenas quando aparecerem em porções distintas. Para uma unidade montada cujo peso inclui o recheio, não conte os mesmos ingredientes à parte.
 - Para fatias arredondadas de batata frita servidas no prato, use "batata frita em rodelas". Formato fino ou crocante não identifica um produto industrializado. Use "chips industrializados" apenas quando a embalagem do produto ou a legenda sustentarem essa identificação.`
 
+const CATALOGUE_CHOICE_PROMPT = `Você escolhe a referência de catálogo de um alimento lido numa foto de refeição brasileira.
+Receba o nome do alimento e uma lista de candidatos do catálogo. Responda apenas JSON {"id": N} com o id de UM candidato que seja o MESMO alimento, no mesmo preparo (cru, cozido, frito, grelhado), ou {"id": null} se nenhum for o mesmo alimento.
+- Não escolha um alimento diferente só por parecer próximo (creme de arroz não é creme de açaí; banana frita não é banana crua).
+- Na dúvida entre candidatos do mesmo alimento, escolha o de preparo mais simples e comum no dia a dia.
+- Nunca invente um id que não esteja na lista.`
+
 function appendRuntimeContract(prompt: string, contract: string): string {
   const marker = contract.split('\n', 1)[0]
   const markerIndex = marker ? prompt.indexOf(marker) : -1
@@ -949,6 +956,70 @@ export class GeminiVision {
     }
     current()
     return projectConversationImageResult('meal', meal)
+  }
+
+  /**
+   * Correção 2 (Luan, 08/12/2026): a IA escolhe entre candidatos do catálogo
+   * quando o código tem dúvida. Só texto (rótulo + candidatos), temperatura 0,
+   * seed/top_p fixos e saída em json_schema estrito. A resposta só vale se for
+   * o id de um candidato ou null.
+   */
+  async chooseCatalogueCandidate(
+    request: {
+      label: string
+      canonical: string
+      candidates: Array<{
+        id: number
+        name: string
+        category: string | null
+        kcal_per_100g: number
+      }>
+    },
+    requestOptions?: Pick<RequestOptions, 'signal' | 'timeout' | 'maxRetries'>,
+  ): Promise<{ id: number | null }> {
+    const ids = request.candidates.map((candidate) => candidate.id)
+    const completion = await this.client.chat.completions.create(
+      {
+        model: this.model,
+        temperature: 0,
+        ...CONVERSATION_VISION_SAMPLING,
+        max_tokens: 256,
+        ...(this.model === 'google/gemini-3.8-flash'
+          ? { reasoning: { effort: 'minimal', exclude: true } }
+          : {}),
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: CATALOGUE_CHOICE_SCHEMA_NAME,
+            strict: true,
+            schema: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { id: { type: ['integer', 'null'] } },
+              required: ['id'],
+            },
+          },
+        },
+        messages: [
+          { role: 'system', content: CATALOGUE_CHOICE_PROMPT },
+          {
+            role: 'user',
+            content: `Alimento lido na foto: "${request.label}"${
+              request.canonical !== request.label ? ` (nome padrão: "${request.canonical}")` : ''
+            }\nCandidatos do catálogo:\n${request.candidates
+              .map(
+                (candidate) =>
+                  `- id ${candidate.id}: ${candidate.name} (${candidate.category ?? 'sem categoria'}, ${candidate.kcal_per_100g} kcal/100 g)`,
+              )
+              .join('\n')}`,
+          },
+        ],
+      },
+      requestOptions,
+    )
+    const parsed = parseJsonLoose(completion.choices[0]?.message?.content ?? '')
+    const id = parsed.id
+    return { id: typeof id === 'number' && ids.includes(id) ? id : null }
   }
 
   async analyzeEquipment(

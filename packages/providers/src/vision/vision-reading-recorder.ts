@@ -11,7 +11,7 @@ import { createHash, randomUUID } from 'node:crypto'
 
 export const VISION_READING_SCHEMA = 'vision_reading.v1' as const
 export type VisionReadingChannel = 'app' | 'whatsapp_legado' | 'n8n' | 'qa'
-export type VisionCallStage = 'classify' | 'meal' | 'reread' | 'other'
+export type VisionCallStage = 'classify' | 'meal' | 'reread' | 'choose' | 'other'
 
 export interface VisionCallRecord {
   index: number
@@ -118,6 +118,9 @@ export function imageDimensions(bytes: Uint8Array): { width: number; height: num
   return null
 }
 
+/** Nome do esquema da escolha entre candidatos do catálogo (correção 2). */
+export const CATALOGUE_CHOICE_SCHEMA_NAME = 'catalogue_choice_v1'
+
 interface ParsedRequest {
   request: VisionCallRecord['request']
   stage: VisionCallStage
@@ -169,14 +172,20 @@ function summarizeRequest(body: unknown): ParsedRequest {
       : null
   const maxTokens = finiteOrNull(parsed.max_tokens)
   // A chamada de refeição é a única que manda texto junto com a imagem.
+  const schemaName =
+    parsed.response_format && typeof parsed.response_format === 'object'
+      ? (parsed.response_format as { json_schema?: { name?: unknown } }).json_schema?.name
+      : null
   const stage: VisionCallStage =
-    userTexts.length > 0
-      ? 'meal'
-      : responseFormat === null
-        ? 'classify'
-        : maxTokens === 512
-          ? 'reread'
-          : 'other'
+    schemaName === CATALOGUE_CHOICE_SCHEMA_NAME
+      ? 'choose'
+      : userTexts.length > 0
+        ? 'meal'
+        : responseFormat === null
+          ? 'classify'
+          : maxTokens === 512
+            ? 'reread'
+            : 'other'
   return {
     stage,
     request: {

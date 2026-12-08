@@ -172,3 +172,43 @@ describe('correção 1 — contrato estrito da refeição do Flow', () => {
     expect(strictMealOutputProblem(MACA_COM_ESCOPO, 'length')).toBe('truncated')
   })
 })
+
+describe('correção 2 — escolha de candidato pela IA', () => {
+  const request = {
+    label: 'creme de açaí',
+    canonical: 'açaí na tigela',
+    candidates: [
+      {
+        id: 325,
+        name: 'Açaí, polpa, congelada',
+        category: 'Frutas e derivados',
+        kcal_per_100g: 58.05,
+      },
+      { id: 8572, name: 'Açaí com granola', category: 'Alimentos preparados', kcal_per_100g: 110 },
+    ],
+  }
+
+  it('envia só texto, json_schema estrito, seed e top_p fixos', async () => {
+    const h = fixture(['{"id": 325}'])
+    expect(await h.vision.chooseCatalogueCandidate(request)).toEqual({ id: 325 })
+    const body = h.create.mock.calls[0]?.[0]
+    expect(body.response_format.type).toBe('json_schema')
+    expect(body.response_format.json_schema.name).toBe('catalogue_choice_v1')
+    expect(body.seed).toBe(CONVERSATION_VISION_SAMPLING.seed)
+    expect(body.top_p).toBe(CONVERSATION_VISION_SAMPLING.top_p)
+    expect(JSON.stringify(body.messages)).not.toContain('image_url')
+    expect(body.messages[1].content).toContain('id 325')
+  })
+
+  it('id fora dos candidatos ou resposta quebrada vira null', async () => {
+    expect(await fixture(['{"id": 7}']).vision.chooseCatalogueCandidate(request)).toEqual({
+      id: null,
+    })
+    expect(await fixture(['{"id": null}']).vision.chooseCatalogueCandidate(request)).toEqual({
+      id: null,
+    })
+    expect(await fixture(['sem json']).vision.chooseCatalogueCandidate(request)).toEqual({
+      id: null,
+    })
+  })
+})
