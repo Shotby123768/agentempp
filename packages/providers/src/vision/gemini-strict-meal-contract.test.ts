@@ -253,4 +253,19 @@ describe('revisão adversarial — reenvio do contrato estrito', () => {
     await read(h)
     expect(h.create).toHaveBeenCalledTimes(2)
   })
+
+  it('o escolhedor tem orçamento próprio de tempo quando ninguém passa um sinal', async () => {
+    const { vision, create } = fixture(['{"id": 7}'])
+    await vision.chooseCatalogueCandidate({
+      label: 'maçã',
+      canonical: 'maçã',
+      candidates: [
+        { id: 7, name: 'Maçã, fuji, com casca, crua', category: 'Frutas', kcal_per_100g: 56 },
+      ],
+    })
+    expect(create).toHaveBeenCalledTimes(1)
+    const options = create.mock.calls[0]?.[1] as { signal?: AbortSignal; maxRetries?: number }
+    expect(options.signal).toBeInstanceOf(AbortSignal)
+    expect(options.maxRetries).toBe(0)
+  })
 })

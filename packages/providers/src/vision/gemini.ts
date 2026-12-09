@@ -62,6 +62,10 @@ export type PersonalPortionScope = (typeof PERSONAL_PORTION_SCOPES)[number]
 /** Amostragem fixa, enviada e registrada em todas as chamadas da foto do Flow. */
 export const CONVERSATION_VISION_SAMPLING = Object.freeze({ seed: 20261208, top_p: 0.1 })
 
+// Orçamento do escolhedor de catálogo: ele roda depois da leitura e, se demorar,
+// o cálculo já feito vale (decisão ai_error). Uma escolha típica leva 3–4 s.
+export const CATALOGUE_CHOICE_BUDGET_MS = 10_000
+
 /**
  * Esquema da refeição do Flow. Todos os campos que o prompt pede são
  * obrigatórios, inclusive `personal_portion_scope`. `shared_preparation`
@@ -1013,7 +1017,11 @@ export class GeminiVision {
           },
         ],
       },
-      requestOptions,
+      requestOptions ?? {
+        timeout: CATALOGUE_CHOICE_BUDGET_MS,
+        maxRetries: 0,
+        signal: AbortSignal.timeout(CATALOGUE_CHOICE_BUDGET_MS),
+      },
     )
     const parsed = parseJsonLoose(completion.choices[0]?.message?.content ?? '')
     const id = parsed.id
