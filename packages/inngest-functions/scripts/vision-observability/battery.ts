@@ -205,7 +205,16 @@ async function main() {
       lines.push(line)
       writeFileSync(jsonl, `${JSON.stringify(line)}\n`, { flag: 'a' })
       if (writeDb) {
-        const { outcomes: _ignored, ...dbRow } = line
+        // choice_* só existem no JSONL (a tabela não tem essas colunas).
+        const {
+          outcomes: _ignored,
+          choice_calls: _calls,
+          choice_cost_usd: _cost,
+          ...dbRow
+        } = line as typeof line & {
+          choice_calls?: unknown
+          choice_cost_usd?: unknown
+        }
         const { error } = await client.from('vision_readings').insert(dbRow)
         if (error) console.warn('vision_readings insert falhou', error.code)
         if (resolution) {

@@ -79,13 +79,22 @@ export const VISION_FOOD_SYNONYMS: readonly SynonymEntry[] = [
   {
     canonical: 'arroz biryani',
     variants: ['biryani'],
-    patterns: [/^arroz biryani\b/, /^arroz temperado com especiarias\b/],
+    patterns: [
+      /^arroz biryani( temperado)?( com especiarias)?$/,
+      /^arroz temperado com especiarias( tipo biryani)?$/,
+    ],
   },
   {
     canonical: 'cebola roxa crua',
     variants: ['cebola roxa', 'cebola roxa fatiada', 'cebola roxa crua fatiada'],
   },
-  { canonical: 'raita de iogurte', patterns: [/\braita\b/, /^molho de iogurte\b/] },
+  {
+    canonical: 'raita de iogurte',
+    patterns: [
+      /^(molho|raita) (de iogurte|raita)( tipo raita| com (pepino|ervas|vegetais))*( \(raita\))?$/,
+      /^raita( de iogurte)?$/,
+    ],
+  },
   {
     canonical: 'pimenta verde',
     variants: ['pimenta verde crua', 'pimenta verde fresca', 'pimenta verde picada'],
@@ -98,13 +107,9 @@ export const VISION_FOOD_SYNONYMS: readonly SynonymEntry[] = [
   {
     canonical: 'feijoada',
     variants: ['feijoada completa'],
-    patterns: [/^feijoada com (carnes|linguica)\b/],
+    patterns: [/^feijoada com (carnes e linguica|linguica e carnes)$/],
   },
-  {
-    canonical: 'carne de porco cozida',
-    variants: ['carne de porco de feijoada'],
-    patterns: [/^carnes? (de|da) feijoada\b/],
-  },
+  { canonical: 'carne de porco cozida', variants: ['carne de porco de feijoada'] },
   { canonical: 'feijão preto cozido', variants: ['feijão preto com caldo', 'feijão preto'] },
   { canonical: 'arroz branco cozido', variants: ['arroz branco', 'arroz cozido'] },
   {
@@ -134,7 +139,12 @@ export const VISION_FOOD_SYNONYMS: readonly SynonymEntry[] = [
     ],
     patterns: [/^coentro e cebolinha\b/],
   },
-  { canonical: 'molho de moqueca', patterns: [/^molho de moqueca\b/] },
+  {
+    canonical: 'molho de moqueca',
+    patterns: [
+      /^molho de moqueca( \((leite de coco e )?(azeite de )?dende( e leite de coco)?\)| com azeite de dende( e leite de coco)?)?$/,
+    ],
+  },
   {
     canonical: 'pimentão refogado',
     patterns: [
@@ -193,8 +203,8 @@ const DOUBT_SOURCES = new Set([
   'no_match',
   'composite_rejected',
   'canonical_composite_partial',
-  'category_mismatch',
-  'protein_mismatch',
+  // category_mismatch / protein_mismatch NÃO são dúvida: o motor rejeitou o
+  // candidato de propósito (densidade e proteína) e a IA não os desfaz.
 ])
 
 export function isCatalogueDoubt(item: {
@@ -229,7 +239,7 @@ export interface CatalogueChoiceRequest {
 /** A IA escolhe o id de um candidato ou null (nenhum serve). */
 export type CatalogueCandidateChooser = (
   request: CatalogueChoiceRequest,
-) => Promise<{ id: number | null }>
+) => Promise<{ id: number | null; invalid?: boolean }>
 
 export type CatalogueDecision =
   | 'code' // sem dúvida: o catálogo resolveu
@@ -237,6 +247,7 @@ export type CatalogueDecision =
   | 'ai_none' // dúvida: a IA disse que nenhum serve (fica a estimativa)
   | 'ai_invalid' // dúvida: a IA respondeu algo fora dos candidatos (ignorado)
   | 'ai_error' // dúvida: a chamada falhou (fica a estimativa)
+  | 'search_error' // dúvida: a busca de candidatos falhou (fica a estimativa)
   | 'no_candidates' // dúvida: a busca não trouxe candidatos
   | 'no_chooser' // dúvida: sem IA configurada
   | 'not_priced' // sem gramas: não passa pelo catálogo
@@ -297,6 +308,63 @@ async function searchCandidates(
     .slice(0, SEARCH_LIMIT)
 }
 
+const PREPARATIONS: ReadonlyArray<[string, RegExp]> = [
+  ['frito', /\b(frit[oa]s?|fritura)\b/],
+  ['empanado', /\b(empanad[oa]s?|milanesa)\b/],
+  ['grelhado', /\bgrelhad[oa]s?\b/],
+  ['assado', /\bassad[oa]s?\b/],
+  ['cozido', /\bcozid[oa]s?\b/],
+  ['cru', /\bcru[a]?s?\b/],
+  ['refogado', /\brefogad[oa]s?\b/],
+]
+const DISH_MARKERS = [
+  'pizza',
+  'pastel',
+  'torta',
+  'lasanha',
+  'sanduiche',
+  'hamburguer',
+  'risoto',
+  'sopa',
+  'omelete',
+  'panqueca',
+  'empada',
+  'esfiha',
+  'quiche',
+]
+
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+
+/**
+ * Candidatos que a IA pode ver. Recusa o que o motor já recusaria de propósito:
+ * densidade calórica impossível, prato composto quando o pedido é simples e
+ * preparo diferente do pedido (frito × cru, empanado × grelhado).
+ */
+export function eligibleCandidates(
+  requested: string,
+  candidates: CatalogueCandidate[],
+): CatalogueCandidate[] {
+  const wanted = plain(requested)
+  const wantedPrep = new Set(PREPARATIONS.filter(([, re]) => re.test(wanted)).map(([id]) => id))
+  return candidates.filter((candidate) => {
+    const name = plain(candidate.name)
+    if (candidate.kcal_per_100g > 900) return false
+    if (
+      plain(candidate.category ?? '') === 'pratos' &&
+      DISH_MARKERS.some((marker) => name.includes(marker) && !wanted.includes(marker))
+    )
+      return false
+    const prep = PREPARATIONS.filter(([, re]) => re.test(name)).map(([id]) => id)
+    if (wantedPrep.size > 0 && prep.length > 0 && !prep.some((id) => wantedPrep.has(id)))
+      return false
+    return true
+  })
+}
+
 /** Para cada entrada, o item do cálculo que responde por ela. */
 function itemForInput(result: MealCalcResult, inputIndex: number) {
   if (!result.input_indexes) return result.items[inputIndex] ?? null
@@ -341,7 +409,17 @@ export async function calcVisionMealWithCatalogueChoice(
     }
     choices.push(choice)
     if (!item || !isCatalogueDoubt(item)) continue
-    const candidates = await searchCandidates(supabase, input.food_name, country)
+    let candidates: CatalogueCandidate[]
+    try {
+      candidates = eligibleCandidates(
+        input.food_name,
+        await searchCandidates(supabase, input.food_name, country),
+      )
+    } catch {
+      // Uma falha na busca de candidatos mantém o primeiro cálculo.
+      choice.decision = 'search_error'
+      continue
+    }
     choice.candidates = candidates.map(({ id, name, score, kcal_per_100g }) => ({
       id,
       name,
@@ -358,7 +436,16 @@ export async function calcVisionMealWithCatalogueChoice(
     }
     let picked: number | null
     try {
-      picked = (await chooser({ label: choice.label, canonical: input.food_name, candidates })).id
+      const answer = await chooser({
+        label: choice.label,
+        canonical: input.food_name,
+        candidates,
+      })
+      picked = answer.id
+      if (answer.invalid) {
+        choice.decision = 'ai_invalid'
+        continue
+      }
     } catch {
       choice.decision = 'ai_error'
       continue

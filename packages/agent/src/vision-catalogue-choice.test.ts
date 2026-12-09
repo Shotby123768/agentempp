@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   calcVisionMealWithCatalogueChoice,
   canonicalVisionFoodName,
+  eligibleCandidates,
   isCatalogueDoubt,
 } from './vision-catalogue-choice.js'
 
@@ -275,5 +276,113 @@ describe('golden maçã (pacote de 07/12, bateria de 08/12)', () => {
     expect(run.choices[0]?.decision).toBe('code')
     expect(run.result.items[0]?.matched_taco_id).toBe(222)
     expect(run.result.totals.kcal).toBeCloseTo(83.3, 1)
+  })
+})
+
+describe('revisão adversarial — catálogo', () => {
+  it('H4: category_mismatch e protein_mismatch não são dúvida (a IA não desfaz a guarda do motor)', () => {
+    expect(isCatalogueDoubt({ source: 'category_mismatch', matched_taco_id: null })).toBe(false)
+    expect(isCatalogueDoubt({ source: 'protein_mismatch', matched_taco_id: null })).toBe(false)
+  })
+
+  it('H4: candidatos de preparo diferente, de prato composto ou de densidade impossível não chegam à IA', () => {
+    const cand = (id: number, name: string, kcal: number, category = 'Alimentos') => ({
+      id,
+      name,
+      category,
+      country: 'BR',
+      score: 0.5,
+      kcal_per_100g: kcal,
+      protein_g: 1,
+      carbs_g: 1,
+      fat_g: 1,
+    })
+    const ids = (requested: string, list: ReturnType<typeof cand>[]) =>
+      eligibleCandidates(requested, list).map((c) => c.id)
+    // frito pedido: cru e chips industrializado (frito) — só o frito fica
+    expect(
+      ids('banana frita', [cand(1, 'Banana, prata, crua', 98), cand(2, 'Banana frita', 213)]),
+    ).toEqual([2])
+    // grelhado × empanado
+    expect(
+      ids('frango à milanesa', [
+        cand(3, 'Frango, peito, grelhado', 159),
+        cand(4, 'Frango, empanado, frito', 280),
+      ]),
+    ).toEqual([4])
+    // pizza de calabresa não serve para "calabresa fatiada"
+    expect(
+      ids('calabresa fatiada', [
+        cand(5, 'Pizza, de calabresa', 270, 'Pratos'),
+        cand(6, 'Linguiça, calabresa', 296),
+      ]),
+    ).toEqual([6])
+    // densidade impossível
+    expect(ids('açaí', [cand(7, 'Açaí', 950)])).toEqual([])
+    // sem preparo no pedido: não filtra por preparo
+    expect(ids('açaí na tigela', [cand(8, 'Açaí, polpa, congelada', 58)])).toEqual([8])
+  })
+
+  it('M6: falha na busca de candidatos mantém o primeiro cálculo', async () => {
+    const base = staging().client
+    const broken = {
+      ...base,
+      rpc: async (fn: string, params: { search_term: string }) => {
+        if (params.search_term === 'açaí na tigela') {
+          broken.calls += 1
+          if (broken.calls > 1) return { data: null, error: { message: 'boom' } }
+        }
+        return (base as unknown as { rpc: (f: string, p: unknown) => Promise<unknown> }).rpc(
+          fn,
+          params,
+        )
+      },
+      calls: 0,
+    } as unknown as ServiceClient & { calls: number }
+    const baseline = await calcVisionMealWithCatalogueChoice(
+      staging().client,
+      [{ food_name: 'açaí na tigela', quantity_g: 300 }],
+      'BR',
+      undefined,
+      undefined,
+      null,
+    )
+    const run = await calcVisionMealWithCatalogueChoice(
+      broken,
+      [{ food_name: 'açaí na tigela', quantity_g: 300 }],
+      'BR',
+      undefined,
+      undefined,
+      vi.fn(),
+    )
+    expect(run.choices[0]?.decision).toBe('search_error')
+    expect(run.result.totals.kcal).toBe(baseline.result.totals.kcal)
+  })
+
+  it('L1: resposta inválida da IA fica registrada como ai_invalid', async () => {
+    const run = await calcVisionMealWithCatalogueChoice(
+      staging().client,
+      [{ food_name: 'açaí na tigela', quantity_g: 300 }],
+      'BR',
+      undefined,
+      undefined,
+      async () => ({ id: null, invalid: true }),
+    )
+    expect(run.choices[0]?.decision).toBe('ai_invalid')
+  })
+
+  it('M7: padrões ancorados não engolem outros componentes', () => {
+    for (const label of [
+      'arroz biryani com frango',
+      'feijoada com linguiça e arroz',
+      'molho de moqueca com camarão',
+      'carnes de feijoada (linguiça paio e carne de porco)',
+      'molho de iogurte e hortelã com batata',
+    ])
+      expect(canonicalVisionFoodName(label).name, label).toBe(label)
+    expect(canonicalVisionFoodName('feijoada com linguiça e carnes').name).toBe('feijoada')
+    expect(
+      canonicalVisionFoodName('molho de moqueca com azeite de dendê e leite de coco').name,
+    ).toBe('molho de moqueca')
   })
 })
