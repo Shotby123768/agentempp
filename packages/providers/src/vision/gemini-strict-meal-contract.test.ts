@@ -281,3 +281,45 @@ describe('revisão adversarial — reenvio do contrato estrito', () => {
     expect(conversationMealContractFromEnv({})).toBeUndefined()
   })
 })
+
+describe('revisão adversarial — L4: seed e top_p também em equipamento e rótulo', () => {
+  const EQUIPAMENTO = '{"equipment":["halter"],"location":"casa","confidence":0.8}'
+  const ROTULO =
+    '{"serving_size_g":30,"calories":120,"protein_g":3,"carbs_g":20,"fat_g":3,"fiber_g":1,"confidence":0.9}'
+
+  it('equipamento com o contrato ligado recebe seed e top_p', async () => {
+    const h = fixture(['equipment', EQUIPAMENTO])
+    await read(h)
+    const bodies = h.create.mock.calls.map((c) => c[0])
+    expect(bodies).toHaveLength(2)
+    for (const body of bodies) {
+      expect(body.seed).toBe(CONVERSATION_VISION_SAMPLING.seed)
+      expect(body.top_p).toBe(CONVERSATION_VISION_SAMPLING.top_p)
+    }
+  })
+
+  it('rótulo com o contrato ligado recebe seed e top_p', async () => {
+    const h = fixture(['nutrition_label', ROTULO])
+    await read(h).catch(() => undefined)
+    const bodies = h.create.mock.calls.map((c) => c[0])
+    expect(bodies.length).toBeGreaterThanOrEqual(2)
+    for (const body of bodies) {
+      expect(body.seed).toBe(CONVERSATION_VISION_SAMPLING.seed)
+      expect(body.top_p).toBe(CONVERSATION_VISION_SAMPLING.top_p)
+    }
+  })
+
+  it('desligado, equipamento e rótulo seguem sem seed nem top_p', async () => {
+    for (const [type, reply] of [
+      ['equipment', EQUIPAMENTO],
+      ['nutrition_label', ROTULO],
+    ] as const) {
+      const h = fixture([type, reply], false)
+      await read(h).catch(() => undefined)
+      for (const call of h.create.mock.calls) {
+        expect(call[0]).not.toHaveProperty('seed')
+        expect(call[0]).not.toHaveProperty('top_p')
+      }
+    }
+  })
+})

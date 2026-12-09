@@ -403,6 +403,12 @@ export function buildVisionReadingRow(
   const caption = input.caption?.trim() ? input.caption : null
   const normalized = normalizedVisionItems(input.result)
   const costs = calls.map((c) => c.cost_usd).filter((c): c is number => c !== null)
+  // Uma chamada que respondeu 2xx sem informar custo deixa o total desconhecido:
+  // somar só as que informaram faria um total parcial parecer completo.
+  const costUnknown = calls.some(
+    (c) =>
+      c.cost_usd === null && c.http_status !== null && c.http_status >= 200 && c.http_status < 300,
+  )
   return {
     reading_id: input.readingId ?? randomUUID(),
     schema: VISION_READING_SCHEMA,
@@ -444,7 +450,7 @@ export function buildVisionReadingRow(
     latency_ms: main?.latency_ms ?? null,
     tokens_in: main?.tokens_in ?? null,
     tokens_out: main?.tokens_out ?? null,
-    cost_usd: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
+    cost_usd: costs.length && !costUnknown ? costs.reduce((a, b) => a + b, 0) : null,
     calls,
     vision_raw_json: main?.response_body ?? null,
     classification: normalized.classification,

@@ -897,12 +897,17 @@ export class GeminiVision {
         reason: 'image_not_supported_for_conversation',
       })
     if (classified === 'equipment') {
-      const result = await this.analyzeEquipment(imageUrl, requestOptions)
+      const result = await this.analyzeEquipment(imageUrl, requestOptions, sampling)
       current()
       return projectConversationImageResult(classified, result)
     }
     if (classified === 'nutrition_label') {
-      const result = await this.analyzeNutritionLabel(imageUrl, userMessage, requestOptions)
+      const result = await this.analyzeNutritionLabel(
+        imageUrl,
+        userMessage,
+        requestOptions,
+        sampling,
+      )
       current()
       return projectConversationImageResult(classified, result)
     }
@@ -958,7 +963,12 @@ export class GeminiVision {
       try {
         meal = {
           ...meal,
-          nutrition_label: await this.analyzeNutritionLabel(imageUrl, userMessage, requestOptions),
+          nutrition_label: await this.analyzeNutritionLabel(
+            imageUrl,
+            userMessage,
+            requestOptions,
+            sampling,
+          ),
         }
       } catch {
         current()
@@ -1045,12 +1055,14 @@ export class GeminiVision {
   async analyzeEquipment(
     imageUrl: string,
     requestOptions?: Pick<RequestOptions, 'signal' | 'timeout' | 'maxRetries'>,
+    sampling: { seed?: number; top_p?: number } = {},
   ): Promise<VisionEquipmentAnalysis> {
     const start = Date.now()
     const completion = await this.client.chat.completions.create(
       {
         model: this.model,
         temperature: 0.2,
+        ...sampling,
         max_tokens: 1024,
         response_format: { type: 'json_object' },
         messages: [
@@ -1460,6 +1472,7 @@ export class GeminiVision {
     imageUrl: string,
     userMessage?: string,
     requestOptions?: Pick<RequestOptions, 'signal' | 'timeout' | 'maxRetries'>,
+    sampling: { seed?: number; top_p?: number } = {},
   ): Promise<VisionNutritionLabelAnalysis> {
     const start = Date.now()
     // Usa nutritionLabelModel (Sonnet 4.6 Vision por default na config de
@@ -1468,6 +1481,7 @@ export class GeminiVision {
       {
         model: this.nutritionLabelModel,
         temperature: 0,
+        ...sampling,
         max_tokens: 1024,
         response_format: { type: 'json_object' },
         messages: [

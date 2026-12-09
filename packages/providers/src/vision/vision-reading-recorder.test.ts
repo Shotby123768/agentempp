@@ -198,4 +198,42 @@ describe('vision_reading.v1 recorder', () => {
     })
     warn.mockRestore()
   })
+
+  it('L6: custo informado em só uma das chamadas 2xx deixa o total desconhecido', () => {
+    const base = {
+      stage: 'meal' as const,
+      http_status: 200,
+      latency_ms: 10,
+      request: { model: 'm' },
+    }
+    const row = (calls: unknown[]) =>
+      buildVisionReadingRow(
+        {
+          channel: 'qa',
+          imageBytes: new Uint8Array([1, 2, 3]),
+          calls,
+          result: null,
+        } as never,
+        { userHashSalt: 's' },
+      )
+    expect(
+      row([
+        { ...base, cost_usd: 0.002 },
+        { ...base, cost_usd: null },
+      ]).cost_usd,
+    ).toBeNull()
+    expect(
+      row([
+        { ...base, cost_usd: 0.002 },
+        { ...base, cost_usd: 0.003 },
+      ]).cost_usd,
+    ).toBeCloseTo(0.005)
+    // Falha de rede (sem status) não torna o total desconhecido: não houve cobrança a informar.
+    expect(
+      row([
+        { ...base, cost_usd: 0.002 },
+        { ...base, http_status: null, cost_usd: null },
+      ]).cost_usd,
+    ).toBeCloseTo(0.002)
+  })
 })
