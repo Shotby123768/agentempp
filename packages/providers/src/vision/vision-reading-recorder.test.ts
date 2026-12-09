@@ -194,6 +194,7 @@ describe('vision_reading.v1 recorder', () => {
     expect(warn).toHaveBeenCalledWith('[vision-observability] write failed', {
       label: 'test',
       error: 'Error',
+      detail: 'db down',
     })
     warn.mockRestore()
   })

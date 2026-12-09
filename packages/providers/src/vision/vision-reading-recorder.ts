@@ -467,6 +467,8 @@ export function scheduleVisionObservabilityWrite(label: string, task: () => Prom
       console.warn('[vision-observability] write failed', {
         label,
         error: error instanceof Error ? error.name : 'unknown',
+        // Só o código curto (ex.: insert_failed:23514); nunca o conteúdo da leitura.
+        detail: error instanceof Error ? error.message.slice(0, 120) : null,
       })
     }
   })()
