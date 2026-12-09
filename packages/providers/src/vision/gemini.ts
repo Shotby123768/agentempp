@@ -979,7 +979,9 @@ export class GeminiVision {
         model: this.model,
         temperature: 0,
         ...CONVERSATION_VISION_SAMPLING,
-        max_tokens: 256,
+        // Os tokens de raciocínio contam no limite: com 256 a resposta voltava
+        // vazia (finish_reason length) em ~14% das escolhas na rodada 2.
+        max_tokens: 1024,
         ...(this.model === 'google/gemini-3.8-flash'
           ? { reasoning: { effort: 'minimal', exclude: true } }
           : {}),
