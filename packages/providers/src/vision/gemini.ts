@@ -55,6 +55,17 @@ class ConversationImageOutputError extends Error {
  */
 export const CONVERSATION_MEAL_STRICT_CONTRACT = 'strict-json-schema-v1' as const
 
+/**
+ * Liga o contrato estrito por ambiente: só `VISION_STRICT_MEAL_CONTRACT=true`
+ * (valor exato) o ativa. Ausente, vazio ou qualquer outro valor deixa o
+ * comportamento anterior, sem schema estrito, seed nem top_p fixos.
+ */
+export function conversationMealContractFromEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): typeof CONVERSATION_MEAL_STRICT_CONTRACT | undefined {
+  return env.VISION_STRICT_MEAL_CONTRACT === 'true' ? CONVERSATION_MEAL_STRICT_CONTRACT : undefined
+}
+
 /** O mesmo enum que o app já usa (`personal_portion_scope`). */
 export const PERSONAL_PORTION_SCOPES = ['single', 'multiple', 'shared', 'unclear'] as const
 export type PersonalPortionScope = (typeof PERSONAL_PORTION_SCOPES)[number]

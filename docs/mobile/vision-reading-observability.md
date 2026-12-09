@@ -89,6 +89,21 @@ pnpm --filter @mpp/inngest-functions exec ../../scripts/node_modules/.bin/tsx \
 `--backfill-generations` consulta `GET /api/v1/generation` do OpenRouter para
 confirmar provedor e custo de cada `id` de geração.
 
+## Contrato estrito da leitura de refeição (correção 1 do Luan)
+
+`VISION_STRICT_MEAL_CONTRACT=true` (valor exato) liga, no worker de foto do
+Flow, o contrato `json_schema` estrito com `personal_portion_scope` obrigatório
+(`single|multiple|shared|unclear`), um reenvio único se a resposta vier fora do
+contrato, e `seed`/`top_p` fixos (20261208 / 0,1). Ausente, vazio ou qualquer
+outro valor, o comportamento é o anterior. O valor ligado fica registrado em
+`versions.strict_meal_contract` de cada leitura. Medido na bateria de
+08–09/12/2026: `personal_portion_scope` ausente de 63% para 0%, leituras que
+pedem porção de 79% para 22%, maçã limpa de 1/10 para 10/10
+(`qa-vision-battery/correcoes-luan/RESULTADO.md`).
+
+Só ligar em ambiente de staging, com autorização do Eduardo e do Luan. As
+correções 2 (catálogo) e 3 (faixa de gramas) não têm ligação no app.
+
 ## Fora do escopo
 
 Passos 2 e 3 do plano (endpoint interno e webhook) não foram feitos: para o

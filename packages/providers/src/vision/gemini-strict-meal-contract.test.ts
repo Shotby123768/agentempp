@@ -13,6 +13,7 @@ import {
   CONVERSATION_MEAL_JSON_SCHEMA,
   CONVERSATION_VISION_SAMPLING,
   conversationImageFailureCategory,
+  conversationMealContractFromEnv,
   GeminiVision,
   strictMealOutputProblem,
 } from './gemini.js'
@@ -267,5 +268,16 @@ describe('revisão adversarial — reenvio do contrato estrito', () => {
     const options = create.mock.calls[0]?.[1] as { signal?: AbortSignal; maxRetries?: number }
     expect(options.signal).toBeInstanceOf(AbortSignal)
     expect(options.maxRetries).toBe(0)
+  })
+
+  it('a flag de ambiente liga o contrato só com o valor exato "true" (padrão desligado)', () => {
+    expect(conversationMealContractFromEnv({ VISION_STRICT_MEAL_CONTRACT: 'true' })).toBe(
+      'strict-json-schema-v1',
+    )
+    for (const value of [undefined, '', 'false', '1', 'TRUE', 'yes', ' true'])
+      expect(
+        conversationMealContractFromEnv({ VISION_STRICT_MEAL_CONTRACT: value }),
+      ).toBeUndefined()
+    expect(conversationMealContractFromEnv({})).toBeUndefined()
   })
 })

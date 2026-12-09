@@ -4,6 +4,7 @@ import type { ServiceClient } from '@mpp/db'
 import {
   buildVisionReadingRow,
   conversationImageFailureCategory,
+  conversationMealContractFromEnv,
   createVisionCallRecorder,
   GeminiVision,
   GroqSTT,
@@ -100,6 +101,7 @@ export function createPrivateMediaProcessingDependencies(
           ? createVisionCallRecorder(options.providerFetch ?? globalThis.fetch)
           : null
         const providerFetch = recorder?.fetch ?? options.providerFetch
+        const strictContract = conversationMealContractFromEnv(env)
         const vision = new GeminiVision({
           ...(providerFetch ? { fetch: providerFetch } : {}),
           apiKey,
@@ -110,6 +112,8 @@ export function createPrivateMediaProcessingDependencies(
             config.model === 'google/gemini-2.5-flash' ? 'google/gemini-3.8-flash' : config.model,
           nutritionLabelModel: config.nutrition_label_model,
           prompts: config.prompts,
+          // Desligado por padrão: só VISION_STRICT_MEAL_CONTRACT=true o liga.
+          ...(strictContract ? { conversationMealContract: strictContract } : {}),
         })
         const record = (result: unknown, errorCategory: string | null) => {
           if (!recorder || !input.observation) return
@@ -127,6 +131,7 @@ export function createPrivateMediaProcessingDependencies(
                 versions: visionObservabilityVersions(env, {
                   vision_model_config: config.model,
                   nutrition_label_model: config.nutrition_label_model,
+                  strict_meal_contract: strictContract ?? null,
                 }),
                 calls: await recorder.calls(),
                 result,
