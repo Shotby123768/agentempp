@@ -6,8 +6,9 @@
  * original preservado (nunca escondido).
  *
  * Quando a visão informa a contagem ("3x quibe", "8x maçã"), as gramas são o
- * total das unidades e a faixa vale por unidade × contagem. Sem contagem, a
- * faixa vale para a linha inteira.
+ * total das unidades: o teto vale por unidade × contagem (limitado a 1.500 g
+ * por linha) e o mínimo é o de uma unidade. Sem contagem, a faixa vale para a
+ * linha inteira.
  *
  * Gramas 0/ausentes não são tocadas: significam "quantidade ilegível" e o app
  * pergunta a porção. Só roda no caminho da foto; hoje, só na bateria.
@@ -24,40 +25,46 @@ export interface GramsRangeCategory {
   max_g: number
 }
 
-/** A primeira categoria que casar vale; a última é o padrão. */
+/**
+ * A primeira categoria que casar vale, avaliada sobre o NÚCLEO do nome (o que
+ * vem antes de "com", "ao", "na", "e"...): "cuscuz com ovo" é cuscuz, "frango
+ * ao alho" é frango, "açaí com granola" é açaí. Pratos compostos vêm antes das
+ * categorias de ingrediente, para que "lasanha de presunto e queijo" não caia
+ * na faixa de queijo.
+ */
 export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
   {
     id: 'ervas_temperos',
-    match: /cheiro verde|coentro|cebolinha|salsa|hortela|manjericao|oregano|pimenta|tempero|alho/,
+    match:
+      /^(cheiro verde|coentro|cebolinha|salsa|hortela|manjericao|oregano|pimenta\b|tempero|alho\b)/,
     min_g: 1,
     max_g: 40,
   },
   {
     id: 'molhos_gorduras',
     match:
-      /molho|vinagrete|raita|maionese|ketchup|mostarda|azeite|oleo|manteiga|margarina|caldo de/,
+      /^(molho|vinagrete|raita|maionese|ketchup|mostarda|azeite|oleo|manteiga|margarina|caldo)/,
     min_g: 3,
     max_g: 250,
   },
   {
+    id: 'pratos_mistos',
+    match:
+      /feijoada|moqueca|biryani|acai|strogonoff|lasanha|risoto|\bsopa|ensopado|vatapa|caruru|bobo|^prato|marmita|sanduiche|hamburguer|pizza|bolonhesa|escondidinho|parmegiana/,
+    min_g: 60,
+    max_g: 800,
+  },
+  {
+    id: 'bebidas',
+    match:
+      /^(suco|cafe|cha\b|leite|refrigerante|agua|vitamina|iogurte|smoothie|cerveja|vinho|bebida)/,
+    min_g: 30,
+    max_g: 700,
+  },
+  {
     id: 'sobremesas_doces',
-    match: /torta|bolo|sorvete|pudim|brigadeiro|doce|chocolate|sobremesa|mousse|gelatina/,
+    match: /^(torta|bolo\b|sorvete|pudim|brigadeiro|doce|chocolate|sobremesa|mousse|gelatina)/,
     min_g: 20,
-    max_g: 400,
-  },
-  { id: 'ovos', match: /\bovos?\b/, min_g: 20, max_g: 100 },
-  {
-    id: 'oleaginosas_complementos',
-    match:
-      /granola|coco|amendoa|castanha|nozes?|amendoim|semente|chia|linhaca|passas?|azeitona|aveia/,
-    min_g: 2,
-    max_g: 100,
-  },
-  {
-    id: 'saladas_legumes',
-    match:
-      /salada|alface|tomate|cenoura|couve|brocolis|pepino|cebola|pimentao|legume|verdura|abobrinha|chuchu|vagem|espinafre|beterraba|repolho|rucula|agriao|palmito/,
-    min_g: 5,
     max_g: 400,
   },
   {
@@ -67,61 +74,71 @@ export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
     min_g: 15,
     max_g: 200,
   },
-  {
-    id: 'bebidas',
-    match:
-      /suco|cafe|\bcha\b|leite|refrigerante|agua|vitamina|iogurte|smoothie|cerveja|vinho|bebida/,
-    min_g: 30,
-    max_g: 700,
-  },
+  { id: 'ovos', match: /^ovos?\b/, min_g: 20, max_g: 100 },
   {
     id: 'queijos_frios',
-    match: /queijo|presunto|peito de peru|mortadela|salame|requeijao|paneer|ricota|mussarela/,
+    match: /^(queijo|presunto|peito de peru|mortadela|salame|requeijao|paneer|ricota|mussarela)/,
     min_g: 5,
     max_g: 250,
   },
   {
-    id: 'pratos_mistos',
+    id: 'oleaginosas_complementos',
     match:
-      /feijoada|moqueca|biryani|acai|strogonoff|lasanha|risoto|sopa|ensopado|vatapa|caruru|bobo|prato|marmita|sanduiche|hamburguer|pizza/,
-    min_g: 60,
-    max_g: 800,
+      /^(granola|coco\b|amendoa|castanha|nozes?\b|amendoim|semente|chia|linhaca|passas?\b|azeitona|aveia)/,
+    min_g: 2,
+    max_g: 100,
+  },
+  {
+    id: 'saladas_legumes',
+    match:
+      /^(salada|alface|tomate|cenoura|couve|brocolis|pepino|cebola|pimentao|legume|verdura|abobrinha|chuchu|vagem|espinafre|beterraba|repolho|rucula|agriao|palmito)/,
+    min_g: 5,
+    max_g: 400,
   },
   {
     id: 'frutas',
     match:
-      /maca|banana|laranja|pera\b|manga|mamao|melancia|melao|uva|morango|abacaxi|kiwi|limao|goiaba|abacate|mexerica|tangerina|pessego|ameixa|caqui|fruta/,
+      /^(maca|banana|laranja|pera\b|manga|mamao|melancia|melao|uva|morango|abacaxi|kiwi|limao|goiaba|abacate|mexerica|tangerina|pessego|ameixa|caqui|fruta)/,
     min_g: 5,
     max_g: 500,
   },
   {
     id: 'carnes_peixes',
     match:
-      /carne|bife|frango|peixe|file|linguica|bacon|salmao|camarao|porco|costela|sobrecoxa|picanha|tilapia|atum|sardinha|peito/,
+      /^(carne|bife|frango|peixe|file|linguica|bacon|salmao|camarao|porco|costela|sobrecoxa|picanha|tilapia|atum|sardinha|peito)/,
     min_g: 20,
     max_g: 500,
   },
   {
     id: 'cereais_leguminosas_tuberculos',
     match:
-      /arroz|feijao|macarrao|massa|batata|mandioca|aipim|inhame|cuscuz|tapioca|farofa|pure|lentilha|grao|quinoa|milho|pao\b/,
+      /^(arroz|feijao|macarrao|massa|batata|mandioca|aipim|inhame|cuscuz|tapioca|farofa|pure|lentilha|grao|quinoa|milho|pao\b)/,
     min_g: 10,
     max_g: 500,
   },
   { id: 'geral', match: /.*/, min_g: 5, max_g: 800 },
 ]
 
+/** Teto absoluto de uma linha, qualquer que seja a contagem (uma banca de feira não é uma porção). */
+export const VISION_GRAMS_LINE_CAP_G = 1500
+
 const normalize = (name: string) =>
   name
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
+    .replace(/^\s*(?:\d+\s*[x×]|[½¼¾])\s*/, '')
     .trim()
 
+/** O núcleo do nome: antes de "com", "ao", "na", "e"... */
+function nameCore(key: string): string {
+  return key.split(/\s+(?:com|ao|a|na|no|em|e|\()\s*/u)[0]?.trim() || key
+}
+
 export function gramsRangeCategory(name: string): GramsRangeCategory {
-  const key = normalize(name)
+  const core = nameCore(normalize(name))
   return (
-    VISION_GRAMS_RANGES.find((category) => category.match.test(key)) ??
+    VISION_GRAMS_RANGES.find((category) => category.match.test(core)) ??
     (VISION_GRAMS_RANGES.at(-1) as GramsRangeCategory)
   )
 }
@@ -135,7 +152,7 @@ export interface GramsRangeResult {
   adjusted: boolean
   bound: 'max' | 'min' | null
   category: string
-  /** Faixa já multiplicada pela contagem, em gramas. */
+  /** Faixa efetiva da linha, em gramas. */
   range_g: [number, number]
   count: number | null
 }
@@ -147,8 +164,14 @@ export function applyVisionGramsRange(item: {
 }): GramsRangeResult {
   const category = gramsRangeCategory(item.name)
   const count = item.count !== null && item.count > 0 ? item.count : null
-  const factor = count ?? 1
-  const range_g: [number, number] = [category.min_g * factor, category.max_g * factor]
+  // Mínimo: o de UMA unidade (15 camarões de 8 g não sobem a 300 g). Teto: por
+  // unidade vezes a contagem, nunca abaixo de 1 (¼ de frango não encolhe o teto
+  // pela fração) e nunca acima do teto absoluto da linha.
+  const factor = Math.max(1, count ?? 1)
+  const range_g: [number, number] = [
+    category.min_g,
+    Math.min(category.max_g * factor, VISION_GRAMS_LINE_CAP_G),
+  ]
   const base = {
     version: VISION_GRAMS_RANGE_VERSION,
     original_g: item.quantity_g,

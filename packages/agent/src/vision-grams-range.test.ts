@@ -44,7 +44,7 @@ describe('correção 3 — faixa de gramas', () => {
     expect(apply('maçã', 1100, 8).adjusted).toBe(false)
     expect(apply('maçã', 5000, 8)).toMatchObject({
       adjusted: true,
-      quantity_g: 4000,
+      quantity_g: 1500,
       original_g: 5000,
     })
     expect(apply('quibe frito recheado com requeijão', 210, 3).adjusted).toBe(false)
@@ -85,5 +85,40 @@ describe('correção 3 — faixa de gramas', () => {
     expect(id('café preto')).toBe('bebidas')
     expect(id('camarão seco')).toBe('carnes_peixes')
     expect(id('qualquer coisa')).toBe('geral')
+  })
+})
+
+describe('revisão adversarial — faixa de gramas', () => {
+  it('H1/H2: ingrediente citado não rebaixa o prato (nenhum destes pode ser cortado)', () => {
+    for (const [name, grams] of [
+      ['pimentão refogado', 80],
+      ['frango ao alho', 200],
+      ['macarrão alho e óleo', 250],
+      ['arroz com alho', 150],
+      ['cuscuz com ovo', 250],
+      ['hambúrguer com ovo', 250],
+      ['açaí com granola', 400],
+      ['mingau de aveia', 250],
+      ['moqueca de peixe com leite de coco', 400],
+      ['água de coco', 300],
+      ['bife mal passado', 180],
+      ['frango ao molho', 300],
+      ['lasanha de presunto e queijo', 400],
+      ['feijoada com couve', 500],
+      ['macarrão à bolonhesa', 300],
+    ] as const)
+      expect(apply(name, grams), name).toMatchObject({ adjusted: false, quantity_g: grams })
+  })
+
+  it('H3: o mínimo não escala com a contagem e o teto absoluto pega a banca de feira contada', () => {
+    expect(apply('15x camarão', 120, 15).adjusted).toBe(false)
+    expect(apply('40x amendoim', 40, 40).adjusted).toBe(false)
+    expect(apply('10x ovo de codorna', 100, 10).adjusted).toBe(false)
+    expect(apply('25x banana', 3000, 25)).toMatchObject({
+      adjusted: true,
+      quantity_g: 1500,
+      original_g: 3000,
+    })
+    expect(apply('¼ frango assado', 300, 0.25).adjusted).toBe(false)
   })
 })
