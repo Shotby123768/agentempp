@@ -48,9 +48,17 @@ export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
     max_g: 250,
   },
   {
+    // Acompanhamentos cremosos de porção pequena (um acarajé leva ~50 g de
+    // vatapá ou de caruru): não são um prato inteiro, o mínimo é baixo.
+    id: 'acompanhamentos_cremosos',
+    match: /^(vatapa|caruru)/,
+    min_g: 20,
+    max_g: 400,
+  },
+  {
     id: 'pratos_mistos',
     match:
-      /feijoada|moqueca|biryani|acai|strogonoff|lasanha|risoto|\bsopa|ensopado|vatapa|caruru|bobo|^prato|marmita|sanduiche|hamburguer|pizza|bolonhesa|escondidinho|parmegiana/,
+      /feijoada|moqueca|biryani|acai|strogonoff|lasanha|risoto|\bsopa|ensopado|bobo|^prato|marmita|sanduiche|hamburguer|pizza|bolonhesa|escondidinho|parmegiana/,
     min_g: 60,
     max_g: 800,
   },
@@ -72,7 +80,9 @@ export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
     match:
       /pao de queijo|coxinha|pastel|quibe|kibe|esfiha|empada|acaraje|bolinho|salgad|croquete|pao frances|pao de forma|torrada|biscoito|bolacha/,
     min_g: 15,
-    max_g: 200,
+    // Um prato de pão de queijo passa de 200 g (10 unidades de 25 g = 250 g): o
+    // teto só deve pegar o absurdo, não uma porção grande sem contagem.
+    max_g: 300,
   },
   { id: 'ovos', match: /^ovos?\b/, min_g: 20, max_g: 100 },
   {

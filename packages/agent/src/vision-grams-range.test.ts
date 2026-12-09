@@ -121,4 +121,19 @@ describe('revisão adversarial — faixa de gramas', () => {
     })
     expect(apply('¼ frango assado', 300, 0.25).adjusted).toBe(false)
   })
+
+  it('acompanhamentos pequenos do acarajé (vatapá, caruru de 50 g) não sobem para o mínimo de um prato', () => {
+    for (const food of ['vatapá', 'caruru']) {
+      expect(gramsRangeCategory(food).id).toBe('acompanhamentos_cremosos')
+      const result = apply(food, 50)
+      expect(result.adjusted).toBe(false)
+      expect(result.quantity_g).toBe(50)
+    }
+  })
+
+  it('um prato de pão de queijo de 250 g sem contagem passa; 600 g continua sendo ajustado', () => {
+    expect(apply('pão de queijo', 250).adjusted).toBe(false)
+    const absurd = apply('pão de queijo', 600)
+    expect(absurd).toMatchObject({ adjusted: true, bound: 'max', quantity_g: 300, original_g: 600 })
+  })
 })
