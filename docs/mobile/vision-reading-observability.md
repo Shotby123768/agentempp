@@ -27,6 +27,7 @@ Garantias:
 - `public.vision_readings`: uma linha por leitura, append-only, índices em
   `image_sha256`, `created_at`, `model_effective`, `attachment_id`.
 - `public.vision_reading_outcomes`: eventos `resolution`/`closing`, append-only.
+- O JSON bruto pode conter texto lido da própria imagem (rótulo, embalagem); por isso a limpeza em 30 dias abaixo. Usuário e legenda entram só como hash.
 - Retenção: `vision_raw_json` e o corpo bruto das chamadas são limpos após 30
   dias (cron diário `performe-vision-reading-raw-retention`); o resto fica.
 - Acesso só por `service_role` (RLS ligado, sem políticas; anon/authenticated revogados).

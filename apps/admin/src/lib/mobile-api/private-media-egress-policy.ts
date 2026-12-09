@@ -41,12 +41,21 @@ export function isAllowedPrivateMediaRequest(
       url.pathname,
     )
   // Measurement only: one append-only INSERT into the vision reading log, and
-  // only where the observability switch is explicitly on. No query string, so
-  // no filter, upsert or read-back can ride along.
+  // only where the observability switch is explicitly on. No query string (no
+  // filter, on_conflict or columns), no upsert asked by header, and the default
+  // schema only. The database grants (INSERT only) and the append-only trigger
+  // are a second layer, not the first.
+  const prefer = request.headers.get('prefer') ?? ''
+  const schemaHeaders = ['content-profile', 'accept-profile'].every((name) => {
+    const value = request.headers.get(name)
+    return value === null || value === 'public'
+  })
   const observation =
     env.VISION_OBSERVABILITY_ENABLED === 'true' &&
     request.method === 'POST' &&
     url.pathname === '/rest/v1/vision_readings' &&
-    url.search === ''
+    url.search === '' &&
+    !/resolution\s*=/i.test(prefer) &&
+    schemaHeaders
   return rpc || config || media || observation
 }

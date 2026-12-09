@@ -45,3 +45,21 @@ it('refuses everything else on that table or next to it, even with the switch on
   expect(call('POST', '/rest/v1/vision_readings/extra', on)).toBe(false)
   expect(call('POST', '/rest/v1/users', on)).toBe(false)
 })
+
+it('refuses an upsert asked by header, another schema, and odd paths', () => {
+  const post = (path: string, headers: Record<string, string> = {}) =>
+    isAllowedPrivateMediaRequest(new Request(base + path, { method: 'POST', headers }), on)
+  expect(post('/rest/v1/vision_readings', { prefer: 'return=minimal' })).toBe(true)
+  expect(post('/rest/v1/vision_readings', { 'content-profile': 'public' })).toBe(true)
+  expect(post('/rest/v1/vision_readings', { prefer: 'resolution=merge-duplicates' })).toBe(false)
+  expect(
+    post('/rest/v1/vision_readings', { prefer: 'return=minimal, resolution=ignore-duplicates' }),
+  ).toBe(false)
+  expect(post('/rest/v1/vision_readings', { 'content-profile': 'private' })).toBe(false)
+  expect(post('/rest/v1/vision_readings', { 'accept-profile': 'private' })).toBe(false)
+  expect(post('/rest/v1/vision_readings/')).toBe(false)
+  expect(post('//rest/v1/vision_readings')).toBe(false)
+  expect(post('/rest/v1/Vision_Readings')).toBe(false)
+  // The URL is normalised before it is checked and before it is sent.
+  expect(post('/rest/v1/%2e/vision_readings')).toBe(true)
+})
