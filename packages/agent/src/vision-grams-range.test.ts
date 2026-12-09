@@ -80,7 +80,7 @@ describe('correção 3 — faixa de gramas', () => {
       gramsRangeCategory(name.normalize('NFD').replace(/\p{Diacritic}/gu, '')).id
     expect(id('torta de maçã')).toBe('sobremesas_doces')
     expect(id('molho de moqueca')).toBe('molhos_gorduras')
-    expect(id('coco ralado')).toBe('oleaginosas_complementos')
+    expect(id('granola')).toBe('oleaginosas_complementos')
     expect(id('arroz biryani temperado')).toBe('pratos_mistos')
     expect(id('café preto')).toBe('bebidas')
     expect(id('camarão seco')).toBe('carnes_peixes')
@@ -135,5 +135,41 @@ describe('revisão adversarial — faixa de gramas', () => {
     expect(apply('pão de queijo', 250).adjusted).toBe(false)
     const absurd = apply('pão de queijo', 600)
     expect(absurd).toMatchObject({ adjusted: true, bound: 'max', quantity_g: 300, original_g: 600 })
+  })
+})
+
+describe('revisão adversarial — faixa de gramas, achados da 2ª passada', () => {
+  const cat = (name: string) => gramsRangeCategory(name).id
+
+  it('macarrão e macadâmia não caem em frutas; maçã e pera continuam', () => {
+    expect(cat('macarrão ao molho')).toBe('cereais_leguminosas_tuberculos')
+    // O núcleo é "macarrão" (antes de "à"): massa, não prato misto nem fruta.
+    expect(cat('macarrão à bolonhesa')).toBe('cereais_leguminosas_tuberculos')
+    expect(cat('macadâmia')).toBe('oleaginosas_complementos')
+    expect(cat('maçã')).toBe('frutas')
+    expect(cat('maçãs')).toBe('frutas')
+    expect(cat('peras')).toBe('frutas')
+  })
+
+  it('ovos no plural ou mexidos sem contagem são porção, não um ovo', () => {
+    expect(apply('Ovos mexidos', 150)).toMatchObject({ adjusted: false, category: 'ovos_porcao' })
+    expect(apply('Ovos cozidos', 200)).toMatchObject({ adjusted: false })
+    expect(apply('ovo', 150)).toMatchObject({ adjusted: true, bound: 'max', quantity_g: 100 })
+    expect(apply('ovo frito', 50)).toMatchObject({ adjusted: false })
+  })
+
+  it('caldo, coco verde, aveia e alho-poró deixam de ser cortados como temperos e complementos', () => {
+    expect(apply('caldo verde', 350).adjusted).toBe(false)
+    expect(apply('caldo de cana', 400).adjusted).toBe(false)
+    expect(apply('coco verde', 300).adjusted).toBe(false)
+    expect(apply('aveia com banana', 250).adjusted).toBe(false)
+    expect(apply('alho-poró', 100).adjusted).toBe(false)
+    expect(cat('alho')).toBe('ervas_temperos')
+  })
+
+  it('gramas não finitas são ilegíveis, nunca passam adiante como Infinity', () => {
+    const result = apply('banana', Number.POSITIVE_INFINITY)
+    expect(result.quantity_g).toBeNull()
+    expect(result.adjusted).toBe(false)
   })
 })

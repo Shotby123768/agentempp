@@ -200,7 +200,9 @@ export function canonicalVisionFoodName(label: string): {
 
 /** Fontes em que o catálogo NÃO deu referência: aí há dúvida. */
 const DOUBT_SOURCES = new Set([
-  'no_match',
+  // 'no_match' NÃO é dúvida: o motor só o produz quando pede o preparo ao
+  // paciente (preparo ambíguo) ou quando o código comercial não tem referência
+  // (o rótulo é a única fonte segura). A IA não escolhe no lugar dele.
   'composite_rejected',
   'canonical_composite_partial',
   // category_mismatch / protein_mismatch NÃO são dúvida: o motor rejeitou o
@@ -210,7 +212,10 @@ const DOUBT_SOURCES = new Set([
 export function isCatalogueDoubt(item: {
   source: string
   matched_taco_id: number | null
+  preparation_options?: string[]
 }): boolean {
+  // Preparo ambíguo pendente: decisão de produto é perguntar, não escolher.
+  if (item.preparation_options && item.preparation_options.length > 0) return false
   if (DOUBT_SOURCES.has(item.source)) return true
   // Estimativa genérica por categoria, sem alimento do catálogo.
   return item.source === 'llm_estimate' && item.matched_taco_id == null
@@ -344,6 +349,11 @@ const plain = (text: string) =>
  * densidade calórica impossível, prato composto quando o pedido é simples e
  * preparo diferente do pedido (frito × cru, empanado × grelhado).
  */
+/** Espelha o piso do motor para empanados/fritos (meal-pipeline.ts, minKcalRules). */
+const BREADED_FRIED_NAME =
+  /(milanesa|empanad[oa]s?|parmegiana|parmigiana|(?:^|\s)[àa]\s+passarinho|schnitzel|nuggets?|escalope|cordon\s*bleu)/
+const BREADED_FRIED_MIN_KCAL = 200
+
 export function eligibleCandidates(
   requested: string,
   candidates: CatalogueCandidate[],
@@ -353,6 +363,10 @@ export function eligibleCandidates(
   return candidates.filter((candidate) => {
     const name = plain(candidate.name)
     if (candidate.kcal_per_100g > 900) return false
+    // Piso de densidade do motor (meal-pipeline, minKcalRules): empanado/frito
+    // abaixo de 200 kcal/100 g é subregistro, então não chega à IA.
+    if (BREADED_FRIED_NAME.test(wanted) && candidate.kcal_per_100g < BREADED_FRIED_MIN_KCAL)
+      return false
     if (
       plain(candidate.category ?? '') === 'pratos' &&
       DISH_MARKERS.some((marker) => name.includes(marker) && !wanted.includes(marker))

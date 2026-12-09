@@ -548,7 +548,7 @@ const CONVERSATION_MEAL_VISUAL_CHECK = `# Inspeção de ingredientes nas fotos d
 const CATALOGUE_CHOICE_PROMPT = `Você escolhe a referência de catálogo de um alimento lido numa foto de refeição brasileira.
 Receba o nome do alimento e uma lista de candidatos do catálogo. Responda apenas JSON {"id": N} com o id de UM candidato que seja o MESMO alimento, no mesmo preparo (cru, cozido, frito, grelhado), ou {"id": null} se nenhum for o mesmo alimento.
 - Não escolha um alimento diferente só por parecer próximo (creme de arroz não é creme de açaí; banana frita não é banana crua).
-- Na dúvida entre candidatos do mesmo alimento, escolha o de preparo mais simples e comum no dia a dia.
+- Se o pedido não diz o preparo e mais de um preparo serve (cru, cozido, frito), não escolha um por conta própria: responda {"id": null}.
 - Nunca invente um id que não esteja na lista.`
 
 function appendRuntimeContract(prompt: string, contract: string): string {
@@ -1038,10 +1038,19 @@ export class GeminiVision {
           },
         ],
       },
-      requestOptions ?? {
+      {
+        // Orçamento próprio mesmo quando o chamador só passa um sinal: quem
+        // passa `timeout`/`maxRetries` ainda vence, mas o sinal do chamador
+        // nunca remove o teto de tempo do escolhedor.
         timeout: CATALOGUE_CHOICE_BUDGET_MS,
         maxRetries: 0,
-        signal: AbortSignal.timeout(CATALOGUE_CHOICE_BUDGET_MS),
+        ...requestOptions,
+        signal: requestOptions?.signal
+          ? AbortSignal.any([
+              requestOptions.signal,
+              AbortSignal.timeout(CATALOGUE_CHOICE_BUDGET_MS),
+            ])
+          : AbortSignal.timeout(CATALOGUE_CHOICE_BUDGET_MS),
       },
     )
     const parsed = parseJsonLoose(completion.choices[0]?.message?.content ?? '')

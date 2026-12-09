@@ -36,14 +36,13 @@ export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
   {
     id: 'ervas_temperos',
     match:
-      /^(cheiro verde|coentro|cebolinha|salsa|hortela|manjericao|oregano|pimenta\b|tempero|alho\b)/,
+      /^(cheiro verde|coentro|cebolinha|salsa|hortela|manjericao|oregano|pimenta\b|tempero|alho\b(?!-?\s?poro))/,
     min_g: 1,
     max_g: 40,
   },
   {
     id: 'molhos_gorduras',
-    match:
-      /^(molho|vinagrete|raita|maionese|ketchup|mostarda|azeite|oleo|manteiga|margarina|caldo)/,
+    match: /^(molho|vinagrete|raita|maionese|ketchup|mostarda|azeite|oleo|manteiga|margarina)/,
     min_g: 3,
     max_g: 250,
   },
@@ -84,7 +83,9 @@ export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
     // teto só deve pegar o absurdo, não uma porção grande sem contagem.
     max_g: 300,
   },
-  { id: 'ovos', match: /^ovos?\b/, min_g: 20, max_g: 100 },
+  // "Ovos mexidos" ou "ovos" sem contagem são uma porção (2 a 4 ovos), não um ovo.
+  { id: 'ovos_porcao', match: /^(ovos\b|ovo mexid)/, min_g: 20, max_g: 300 },
+  { id: 'ovos', match: /^ovo\b/, min_g: 20, max_g: 100 },
   {
     id: 'queijos_frios',
     match: /^(queijo|presunto|peito de peru|mortadela|salame|requeijao|paneer|ricota|mussarela)/,
@@ -94,7 +95,7 @@ export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
   {
     id: 'oleaginosas_complementos',
     match:
-      /^(granola|coco\b|amendoa|castanha|nozes?\b|amendoim|semente|chia|linhaca|passas?\b|azeitona|aveia)/,
+      /^(granola|amendoa|castanha|nozes?\b|amendoim|semente|chia|linhaca|passas?\b|azeitona|macadamia)/,
     min_g: 2,
     max_g: 100,
   },
@@ -108,7 +109,7 @@ export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
   {
     id: 'frutas',
     match:
-      /^(maca|banana|laranja|pera\b|manga|mamao|melancia|melao|uva|morango|abacaxi|kiwi|limao|goiaba|abacate|mexerica|tangerina|pessego|ameixa|caqui|fruta)/,
+      /^(macas?\b|banana|laranja|peras?\b|manga|mamao|melancia|melao|uva|morango|abacaxi|kiwi|limao|goiaba|abacate|mexerica|tangerina|pessego|ameixa|caqui|fruta)/,
     min_g: 5,
     max_g: 500,
   },
@@ -122,7 +123,7 @@ export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
   {
     id: 'cereais_leguminosas_tuberculos',
     match:
-      /^(arroz|feijao|macarrao|massa|batata|mandioca|aipim|inhame|cuscuz|tapioca|farofa|pure|lentilha|grao|quinoa|milho|pao\b)/,
+      /^(arroz|feijao|macarrao|massa|batata|mandioca|aipim|inhame|cuscuz|tapioca|farofa|pure|lentilha|grao|quinoa|milho|aveia|pao\b)/,
     min_g: 10,
     max_g: 500,
   },
@@ -190,7 +191,10 @@ export function applyVisionGramsRange(item: {
     count,
   } as const
   const grams = item.quantity_g
-  if (grams === null || !Number.isFinite(grams) || grams <= 0)
+  // Não finito (Infinity vindo de "1e999") é ilegível: segue como desconhecido.
+  if (grams !== null && !Number.isFinite(grams))
+    return { ...base, quantity_g: null, adjusted: false, bound: null }
+  if (grams === null || grams <= 0)
     return { ...base, quantity_g: grams, adjusted: false, bound: null }
   if (grams > range_g[1]) return { ...base, quantity_g: range_g[1], adjusted: true, bound: 'max' }
   if (grams < range_g[0]) return { ...base, quantity_g: range_g[0], adjusted: true, bound: 'min' }

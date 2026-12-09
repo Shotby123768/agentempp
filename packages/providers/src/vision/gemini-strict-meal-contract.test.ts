@@ -270,6 +270,31 @@ describe('revisão adversarial — reenvio do contrato estrito', () => {
     expect(options.maxRetries).toBe(0)
   })
 
+  it('o orçamento de 10 s vale mesmo quando o chamador passa só um sinal', async () => {
+    const { vision, create } = fixture(['{"id": 7}'])
+    const caller = new AbortController()
+    await vision.chooseCatalogueCandidate(
+      {
+        label: 'maçã',
+        canonical: 'maçã',
+        candidates: [
+          { id: 7, name: 'Maçã, fuji, com casca, crua', category: 'Frutas', kcal_per_100g: 56 },
+        ],
+      },
+      { signal: caller.signal },
+    )
+    const options = create.mock.calls[0]?.[1] as {
+      signal: AbortSignal
+      timeout: number
+      maxRetries: number
+    }
+    expect(options.timeout).toBe(10_000)
+    expect(options.maxRetries).toBe(0)
+    expect(options.signal.aborted).toBe(false)
+    caller.abort()
+    expect(options.signal.aborted).toBe(true)
+  })
+
   it('a flag de ambiente liga o contrato só com o valor exato "true" (padrão desligado)', () => {
     expect(conversationMealContractFromEnv({ VISION_STRICT_MEAL_CONTRACT: 'true' })).toBe(
       'strict-json-schema-v1',

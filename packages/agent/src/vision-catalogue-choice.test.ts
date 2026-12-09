@@ -112,7 +112,6 @@ describe('correção 2 — dúvida', () => {
   it('só há dúvida quando o catálogo não deu referência', () => {
     expect(isCatalogueDoubt({ source: 'llm_estimate', matched_taco_id: null })).toBe(true)
     expect(isCatalogueDoubt({ source: 'composite_rejected', matched_taco_id: null })).toBe(true)
-    expect(isCatalogueDoubt({ source: 'no_match', matched_taco_id: null })).toBe(true)
     expect(isCatalogueDoubt({ source: 'llm_estimate', matched_taco_id: 222 })).toBe(false)
     expect(isCatalogueDoubt({ source: 'canonical_fuzzy', matched_taco_id: 590 })).toBe(false)
   })
@@ -384,5 +383,41 @@ describe('revisão adversarial — catálogo', () => {
     expect(
       canonicalVisionFoodName('molho de moqueca com azeite de dendê e leite de coco').name,
     ).toBe('molho de moqueca')
+  })
+})
+
+describe('revisão adversarial — a IA não desfaz as guardas do motor', () => {
+  const cand = (id: number, name: string, kcal: number, category = 'Carnes') => ({
+    id,
+    name,
+    category,
+    country: 'BR',
+    score: 0.9,
+    kcal_per_100g: kcal,
+    protein_g: 20,
+    carbs_g: 0,
+    fat_g: 5,
+  })
+
+  it('no_match (preparo ambíguo ou código comercial) nunca é dúvida', () => {
+    expect(isCatalogueDoubt({ source: 'no_match', matched_taco_id: null })).toBe(false)
+    expect(
+      isCatalogueDoubt({
+        source: 'llm_estimate',
+        matched_taco_id: null,
+        preparation_options: ['cozido', 'frito'],
+      }),
+    ).toBe(false)
+  })
+
+  it('empanado/frito pedido não vê candidato abaixo do piso de 200 kcal/100 g', () => {
+    const list = [
+      cand(1, 'Frango, peito, cozido', 159),
+      cand(2, 'Frango, peito, empanado, frito', 280),
+    ]
+    expect(eligibleCandidates('frango à parmegiana', list).map((c) => c.id)).toEqual([2])
+    expect(eligibleCandidates('milanesa de frango', list).map((c) => c.id)).toEqual([2])
+    // Sem marcador de empanado, o piso não se aplica.
+    expect(eligibleCandidates('frango', list).map((c) => c.id)).toEqual([1, 2])
   })
 })

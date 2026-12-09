@@ -164,7 +164,8 @@ async function main() {
           if (!existsSync(file)) writeFileSync(file, call.request.system_prompt)
         }
       }
-      spent += Number(row.cost_usd ?? 0)
+      // Custo desconhecido conta como uma leitura média, não como zero: o teto não pode subestimar.
+      spent += row.cost_usd === null || row.cost_usd === undefined ? 0.007 : Number(row.cost_usd)
 
       // Resolução no catálogo com o mesmo mapeamento do app (draftFromVisionItems).
       // Correção 2: a IA só entra quando o catálogo não deu referência; essas
