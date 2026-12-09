@@ -124,14 +124,9 @@ export function strictMealOutputProblem(
   finishReason: string | null | undefined,
 ): StrictMealOutputProblem | null {
   if (finishReason === 'length') return 'truncated'
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(content)
-  } catch {
-    return 'invalid_json'
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'invalid_json'
-  const record = parsed as Record<string, unknown>
+  // O mesmo parser tolerante da leitura: JSON em bloco ```json não gera reenvio.
+  const record = parseJsonLoose(content)
+  if (Object.keys(record).length === 0) return 'invalid_json'
   if (!Array.isArray(record.items)) return 'invalid_items'
   if (record.items.length > 0 && normalizeMealOutputItems(record.items).length === 0)
     return 'invalid_items'
@@ -835,12 +830,13 @@ export class GeminiVision {
         if (
           !retryAvailable ||
           requestOptions.signal.aborted ||
+          // Contrato estrito: o reenvio já aconteceu dentro da própria chamada.
+          (error as { resent?: boolean } | null)?.resent === true ||
           !(
             error instanceof OpenAI.APIConnectionError ||
             error instanceof OpenAI.InternalServerError ||
             (error instanceof ConversationImageOutputError &&
-              error.category !== 'provider_classification_truncated' &&
-              !error.resent)
+              error.category !== 'provider_classification_truncated')
           )
         )
           throw error
@@ -976,7 +972,7 @@ export class GeminiVision {
       }>
     },
     requestOptions?: Pick<RequestOptions, 'signal' | 'timeout' | 'maxRetries'>,
-  ): Promise<{ id: number | null }> {
+  ): Promise<{ id: number | null; invalid?: boolean }> {
     const ids = request.candidates.map((candidate) => candidate.id)
     const completion = await this.client.chat.completions.create(
       {
@@ -1019,7 +1015,10 @@ export class GeminiVision {
     )
     const parsed = parseJsonLoose(completion.choices[0]?.message?.content ?? '')
     const id = parsed.id
-    return { id: typeof id === 'number' && ids.includes(id) ? id : null }
+    if (id === null) return { id: null }
+    // Resposta quebrada, truncada ou fora dos candidatos: inválida, não "nenhum serve".
+    if (typeof id !== 'number' || !ids.includes(id)) return { id: null, invalid: true }
+    return { id }
   }
 
   async analyzeEquipment(
@@ -1129,8 +1128,28 @@ export class GeminiVision {
     if (strict) {
       const first = completion.choices[0]
       resentFor = strictMealOutputProblem(first?.message?.content ?? '', first?.finish_reason)
-      if (resentFor && !requestOptions?.signal?.aborted) completion = await request()
-      else resentFor = null
+      if (resentFor && !requestOptions?.signal?.aborted) {
+        // A primeira resposta só sem o escopo ainda é utilizável: o reenvio nunca
+        // a troca por uma resposta pior (truncada, quebrada ou sem itens).
+        const firstUsable = resentFor === 'missing_scope'
+        try {
+          const second = await request()
+          const secondChoice = second.choices[0]
+          const secondProblem = strictMealOutputProblem(
+            secondChoice?.message?.content ?? '',
+            secondChoice?.finish_reason,
+          )
+          if (!(firstUsable && secondProblem !== null && secondProblem !== 'missing_scope'))
+            completion = second
+        } catch (error) {
+          // O reenvio é único: uma falha dele não abre um terceiro envio.
+          if (!firstUsable) {
+            if (typeof error === 'object' && error !== null)
+              (error as { resent?: boolean }).resent = true
+            throw error
+          }
+        }
+      } else resentFor = null
     }
     const choice = completion.choices[0]
     const raw = choice?.message?.content ?? ''
@@ -1233,9 +1252,11 @@ export class GeminiVision {
         normalizedLabelEvidence,
       )
     let unassignedPortionContext: string | undefined
+    // Só o campo realmente AUSENTE (depois do reenvio) mantém a confiança do
+    // modelo. Um valor presente mas fora do enum continua sendo "não verificado".
     const portionScopeMissing =
       strict &&
-      !(PERSONAL_PORTION_SCOPES as readonly unknown[]).includes(parsed.personal_portion_scope)
+      (parsed.personal_portion_scope === undefined || parsed.personal_portion_scope === null)
     if (
       purpose === 'conversation' &&
       !nutritionLabelVisible &&

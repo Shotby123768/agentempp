@@ -7,6 +7,7 @@
  * (pacote-luan-bateria-2026-12-08, maca-qa-original.jpg): uma com o campo e
  * uma das 226/359 sem o campo.
  */
+import OpenAI from 'openai'
 import { describe, expect, it, vi } from 'vitest'
 import {
   CONVERSATION_MEAL_JSON_SCHEMA,
@@ -203,12 +204,53 @@ describe('correção 2 — escolha de candidato pela IA', () => {
   it('id fora dos candidatos ou resposta quebrada vira null', async () => {
     expect(await fixture(['{"id": 7}']).vision.chooseCatalogueCandidate(request)).toEqual({
       id: null,
+      invalid: true,
     })
     expect(await fixture(['{"id": null}']).vision.chooseCatalogueCandidate(request)).toEqual({
       id: null,
     })
     expect(await fixture(['sem json']).vision.chooseCatalogueCandidate(request)).toEqual({
       id: null,
+      invalid: true,
     })
+  })
+})
+
+describe('revisão adversarial — reenvio do contrato estrito', () => {
+  const truncated = { content: '{"items": [', finish_reason: 'length' }
+
+  it('M1: a primeira resposta utilizável (só sem escopo) não é trocada por um reenvio truncado', async () => {
+    const h = fixture(['meal', MACA_SEM_ESCOPO, truncated])
+    expect(await read(h)).toMatchObject({
+      status: 'ready',
+      analysis: { items: [{ name: 'maçã', quantity_g_estimate: 150, confidence: 0.98 }] },
+    })
+    expect(h.create).toHaveBeenCalledTimes(3)
+  })
+
+  it('M2: falha de rede NO reenvio não abre um terceiro envio da refeição', async () => {
+    const h = fixture(['meal', truncated])
+    h.create.mockImplementationOnce(async () => ({ choices: [{ message: { content: 'meal' } }] }))
+    h.create.mockImplementationOnce(async () => ({
+      choices: [{ message: { content: '{"items": [' }, finish_reason: 'length' }],
+    }))
+    h.create.mockImplementationOnce(async () => {
+      throw new OpenAI.APIConnectionError({ message: 'sem rede' })
+    })
+    const error = await read(h).catch((e: unknown) => e)
+    expect(conversationImageFailureCategory(error)).toEqual({ category: 'provider_connection' })
+    expect(h.create).toHaveBeenCalledTimes(3)
+  })
+
+  it('M3: escopo presente mas fora do enum NÃO ganha a confiança do modelo (continua não verificado)', async () => {
+    const invalid = MACA_COM_ESCOPO.replace('"single"', '"compartilhado"')
+    const h = fixture(['meal', invalid, invalid])
+    expect(await read(h)).toMatchObject({ analysis: { items: [{ confidence: 0 }] } })
+  })
+
+  it('L3: JSON dentro de bloco ```json não gera reenvio', async () => {
+    const h = fixture(['meal', `\`\`\`json\n${MACA_COM_ESCOPO}\n\`\`\``])
+    await read(h)
+    expect(h.create).toHaveBeenCalledTimes(2)
   })
 })
