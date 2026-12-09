@@ -42,6 +42,11 @@ VISION_OBSERVABILITY_FREEZE_LABEL=<rótulo da coleta, ex. bateria-2026-12-08>
 VISION_OBSERVABILITY_CATALOG_VERSION=<revisão do catálogo congelada>
 ```
 
+No worker privado de mídia (`process-v2`), a gravação só passa pela lista fechada
+de saída (`apps/admin/src/lib/mobile-api/private-media-egress-policy.ts`) com
+`VISION_OBSERVABILITY_ENABLED=true`: apenas `POST /rest/v1/vision_readings`, sem
+query string. Qualquer outro método ou tabela segue recusado.
+
 Ordem: aplicar a migração → publicar worker e BFF desta branch com as variáveis
 → congelar modelo/prompt/catálogo (não mexer em `global_config` `vision.%`
 nem no catálogo durante a coleta).
