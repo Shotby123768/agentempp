@@ -615,6 +615,16 @@ const WINDOWS: Record<string, Hit[]> = {
 
 /** Linhas do `food_db` do staging buscadas pelo nome exato. */
 const ROWS: Array<Record<string, unknown>> = [
+  {
+    id: 324,
+    name_pt: 'Açaí, polpa, com xarope de guaraná e glucose',
+    kcal_per_100g: 110.3,
+    protein_g: 0.72,
+    carbs_g: 21.46,
+    fat_g: 3.66,
+    country_code: 'BR',
+    is_verified: true,
+  },
   // Gravada no staging em 11/12 (migração 20261211150000).
   {
     id: 33,
@@ -773,6 +783,44 @@ describe('acai.jpg — granola 30 g não herda "Açaí com granola"', () => {
     expect(inheritsCompositeDish('queijo', 'Pão, de queijo, assado')).toBe(false)
     expect(inheritsCompositeDish('feijão com arroz', 'Arroz com feijão')).toBe(false)
     expect(inheritsCompositeDish('leite com café', 'Café com leite')).toBe(false)
+  })
+})
+
+// Decisão do Eduardo (11/12/2026): açaí de tigela é o adoçado. A busca não
+// oferece essa linha, e a polpa pura dava 203 kcal nos 350 g da foto.
+describe('acai.jpg — "açaí na tigela" 350 g usa a polpa com xarope (TACO4:167)', () => {
+  it.each([
+    'açaí na tigela',
+    'creme de açaí',
+    'açaí',
+  ])('"%s" vira a linha 324, 386 kcal, sem perguntar à IA', async (label) => {
+    const chooser = vi.fn(async () => ({ id: 325 }))
+    const run = await calcVisionMealWithCatalogueChoice(
+      staging(),
+      [{ food_name: label, quantity_g: 350 }],
+      'BR',
+      undefined,
+      consumed,
+      chooser,
+    )
+    expect(run.choices[0]?.decision).toBe('equivalent')
+    expect(run.result.items[0]?.matched_taco_id).toBe(324)
+    expect(run.result.items[0]?.kcal).toBeCloseTo(386, 0)
+    expect(chooser).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    'polpa de açaí',
+    'polpa de açaí congelada',
+    'açaí sem açúcar',
+    'açaí zero',
+    'açaí puro',
+    'açaí com granola',
+    'açaí com banana',
+    'suco de açaí',
+    'sorvete de açaí',
+  ])('"%s" não vira o açaí com xarope', async (label) => {
+    expect((await photo(label, 350)).item?.matched_taco_id).not.toBe(324)
   })
 })
 

@@ -120,7 +120,9 @@ tocados (nem pelas regras nem pela IA).
 
 - **Equivalentes declarados**, sempre uma linha **verificada** do catálogo:
   paneer → queijo minas frescal (TACO); raita → iogurte natural (TACO); granola →
-  *Cereals ready-to-eat, granola, homemade* (USDA, a TACO não tem). Valem para o
+  *Cereals ready-to-eat, granola, homemade* (USDA, a TACO não tem); açaí na
+  tigela → *Açaí, polpa, com xarope de guaraná e glucose* (TACO, `TACO4:167`,
+  110,3 kcal/100 g; decisão do Eduardo em 11/12/2026). Valem para o
   nome inteiro; um prato que contém o alimento não entra. A linha `granola`
   (id 121) é um apelido não verificado: o banco recusa gravar refeição com ela.
 - **Prato composto:** um item não herda a linha de um prato só porque o nome do
@@ -136,8 +138,8 @@ tocados (nem pelas regras nem pela IA).
   pura) 1–40 g; molhos 10–250 g. Maionese de batata ou com legumes é salada.
 - **Escolhedor (a IA):** responde "nenhum" quando o preparo, o corte ou a espécie
   não foram ditos, e quando o candidato traz um ingrediente que o nome não cita;
-  desempata só tipo ou variedade do mesmo alimento. "Açaí na tigela" usa a polpa
-  (granola e frutas são lidas à parte). O texto está travado por hash em
+  desempata só tipo ou variedade do mesmo alimento. O "açaí na tigela" não chega
+  a ele: tem equivalente declarado. O texto está travado por hash em
   `packages/providers/src/vision/catalogue-choice-golden.test.ts`: mudar exige
   rodar os casos com o modelo (`CATALOGUE_CHOICE_LIVE=1`).
 

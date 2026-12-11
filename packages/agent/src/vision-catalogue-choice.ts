@@ -409,8 +409,9 @@ export function eligibleCandidates(
  * Alimentos cuja busca casava com outra coisa, e a linha VERIFICADA do catálogo
  * (pelo nome exato) que vale por eles. Paneer casava com parmesão, raita com
  * "fruta" e granola com "Açaí com granola"; a linha "granola" do catálogo é um
- * apelido não verificado, que o banco recusa ao gravar a refeição. Os padrões
- * pegam o nome inteiro: um prato que contém o alimento não entra.
+ * apelido não verificado, que o banco recusa ao gravar a refeição. A busca de
+ * "açaí na tigela" nem oferecia a polpa adoçada. Os padrões pegam o nome
+ * inteiro: um prato que contém o alimento não entra.
  */
 export const VISION_CATALOGUE_EQUIVALENTS: ReadonlyArray<{ match: RegExp; use: string }> = [
   // Queijo fresco coagulado por ácido, sem maturação.
@@ -422,6 +423,12 @@ export const VISION_CATALOGUE_EQUIVALENTS: ReadonlyArray<{ match: RegExp; use: s
   {
     match: /^(molho |salada )?(tipo )?raita( de (iogurte|pepino))?( \([^)]*\))?$/,
     use: 'Iogurte, natural',
+  },
+  // Decisão do Eduardo (11/12/2026): açaí de tigela é o adoçado. Os sinônimos
+  // ("açaí", "creme de açaí") já chegam aqui com este nome.
+  {
+    match: /^acai( na tigela)?$/,
+    use: 'Açaí, polpa, com xarope de guaraná e glucose',
   },
   // A TACO não tem granola.
   {
