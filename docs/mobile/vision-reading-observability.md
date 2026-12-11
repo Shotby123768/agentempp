@@ -136,9 +136,12 @@ tocados (nem pelas regras nem pela IA).
   pura) 1–40 g; molhos 10–250 g. Maionese de batata ou com legumes é salada.
 
 **Referência de prato pronto (decisão da equipe):** TACO primeiro, IBGE só quando
-a TACO não tem o prato. A feijoada ainda usa a linha do IBGE
-(`IBGE_ENDEF:244`, 152 kcal/100 g) porque a da TACO (≈117) não está no
-`food_db`.
+a TACO não tem o prato. A feijoada usa a linha da TACO (`TACO4:540`,
+116,93 kcal/100 g, `food_db` id 33), gravada no staging em 11/12/2026; "Feijoada
+caseira" do IBGE (152) continua no catálogo. No caminho
+`calcVisionMealWithCatalogueChoice`, a descrição do prato ("feijoada caseira",
+"feijoada (feijão preto com carnes e linguiça)") vira "feijoada", e um pedido de
+feijoada nunca recebe feijão como candidato.
 
 ## Fora do escopo
 

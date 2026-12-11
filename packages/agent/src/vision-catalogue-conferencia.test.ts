@@ -9,6 +9,8 @@ import { draftFromVisionItems } from './meal-draft.js'
 import { calcMealMacros } from './meal-pipeline.js'
 import {
   calcVisionMealWithCatalogueChoice,
+  canonicalVisionFoodName,
+  eligibleCandidates,
   inheritsCompositeDish,
 } from './vision-catalogue-choice.js'
 import { applyVisionGramsRange } from './vision-grams-range.js'
@@ -561,10 +563,69 @@ const WINDOWS: Record<string, Hit[]> = {
     [185, 'Creme de milho, pó', 'Cereais e derivados', 0.222222, 333.03, 4.82, 86.15, 1.64],
     [675, 'Charuto, de repolho', 'Alimentos preparados', 0.214286, 78.23, 6.78, 10.13, 1.12],
   ],
+  feijoada: [
+    [33, 'Feijoada', 'Alimentos preparados', 1.0, 116.93, 8.67, 11.64, 6.48],
+    [8573, 'Feijoada caseira', 'Alimentos preparados', 0.529412, 152.0, 8.6, 10.5, 8.6],
+    [1403, 'Feijoa, raw', 'Fruits and Fruit Juices', 0.428571, 61.0, 0.71, 15.21, 0.42],
+    [8570, 'Tutu de feijão', 'Alimentos preparados', 0.2, 123.76, 5.41, 22.34, 1.64],
+  ],
+  'feijoada (feijão preto com carnes e linguiça)': [
+    [709, 'Feijão, preto, cozido', 'Leguminosas e derivados', 0.340909, 77.03, 4.48, 14.01, 0.54],
+    [710, 'Feijão, preto, cru', 'Leguminosas e derivados', 0.333333, 323.57, 21.34, 58.75, 1.24],
+    [703, 'Feijão, carioca, cozido', 'Leguminosas e derivados', 0.25, 76.42, 4.78, 13.59, 0.54],
+    [8573, 'Feijoada caseira', 'Alimentos preparados', 0.244444, 152.0, 8.6, 10.5, 8.6],
+    [704, 'Feijão, carioca, cru', 'Leguminosas e derivados', 0.23913, 329.03, 19.98, 61.22, 1.26],
+    [572, 'Lingüiça, porco, grelhada', 'Carnes e derivados', 0.235294, 296.49, 23.17, 0.0, 21.9],
+    [33, 'Feijoada', 'Alimentos preparados', 0.230769, 116.93, 8.67, 11.64, 6.48],
+    [569, 'Lingüiça, frango, grelhada', 'Carnes e derivados', 0.230769, 243.66, 18.19, 0.0, 18.4],
+  ],
+  'feijoada (feijao preto': [
+    [710, 'Feijão, preto, cru', 'Leguminosas e derivados', 0.590909, 323.57, 21.34, 58.75, 1.24],
+    [709, 'Feijão, preto, cozido', 'Leguminosas e derivados', 0.52, 77.03, 4.48, 14.01, 0.54],
+    [33, 'Feijoada', 'Alimentos preparados', 0.5, 116.93, 8.67, 11.64, 6.48],
+    [8573, 'Feijoada caseira', 'Alimentos preparados', 0.346154, 152.0, 8.6, 10.5, 8.6],
+    [
+      282,
+      'Feijão, broto, cru',
+      'Verduras, hortaliças e derivados',
+      0.296296,
+      38.72,
+      4.17,
+      7.76,
+      0.1,
+    ],
+    [8570, 'Tutu de feijão', 'Alimentos preparados', 0.269231, 123.76, 5.41, 22.34, 1.64],
+    [1403, 'Feijoa, raw', 'Fruits and Fruit Juices', 0.26087, 61.0, 0.71, 15.21, 0.42],
+    [708, 'Feijão, jalo, cru', 'Leguminosas e derivados', 0.259259, 327.91, 20.1, 61.48, 0.95],
+  ],
+  'feijão, preto, cozido': [
+    [709, 'Feijão, preto, cozido', 'Leguminosas e derivados', 1.0, 77.03, 4.48, 14.01, 0.54],
+  ],
+  'carne da feijoada': [
+    [33, 'Feijoada', 'Alimentos preparados', 0.529412, 116.93, 8.67, 11.64, 6.48],
+    [8573, 'Feijoada caseira', 'Alimentos preparados', 0.478261, 152.0, 8.6, 10.5, 8.6],
+    [1403, 'Feijoa, raw', 'Fruits and Fruit Juices', 0.272727, 61.0, 0.71, 15.21, 0.42],
+    [213, 'Pastel, de carne, frito', 'Cereais e derivados', 0.258065, 388.37, 10.1, 43.77, 20.14],
+    [537, 'Croquete, de carne, frito', 'Carnes e derivados', 0.25, 346.74, 16.86, 18.15, 22.67],
+    [704, 'Feijão, carioca, cru', 'Leguminosas e derivados', 0.25, 329.03, 19.98, 61.22, 1.26],
+    [212, 'Pastel, de carne, cru', 'Cereais e derivados', 0.241379, 288.7, 10.74, 42.02, 8.79],
+    [536, 'Croquete, de carne, cru', 'Carnes e derivados', 0.241379, 245.77, 12.04, 13.95, 15.56],
+  ],
 }
 
 /** Linhas do `food_db` do staging buscadas pelo nome exato. */
 const ROWS: Array<Record<string, unknown>> = [
+  // Gravada no staging em 11/12 (migração 20261211150000).
+  {
+    id: 33,
+    name_pt: 'Feijoada',
+    kcal_per_100g: 116.93,
+    protein_g: 8.67,
+    carbs_g: 11.64,
+    fat_g: 6.48,
+    country_code: 'BR',
+    is_verified: true,
+  },
   {
     id: 121,
     name_pt: 'granola',
@@ -912,5 +973,139 @@ describe('revisão adversarial de 11/12', () => {
   it('preparo dito só no fim vale para a primeira alternativa', async () => {
     const { item } = await photo('peixe ou frango grelhado', 200)
     expect(item?.kcal).toBe((await engine('peixe grelhado', 200))?.kcal)
+  })
+})
+
+describe('feijoada.jpg e feijoada-escura.jpg — TACO primeiro (linha 33, TACO4:540)', () => {
+  // Rótulos e gramas exatos do jsonl da rodada 3.
+  it.each([
+    ['feijoada (feijão preto com carnes e linguiça)', 250, 292.3],
+    ['feijoada', 230, 268.9],
+  ])('%s %i g → Feijoada da TACO', async (label, grams, kcal) => {
+    const { item } = await photo(label, grams)
+    expect(item?.matched_taco_id).toBe(33)
+    expect(item?.matched_taco_name).toBe('Feijoada')
+    expect(item?.kcal).toBeCloseTo(kcal, 0)
+  })
+
+  it.each([
+    'feijoada completa',
+    'feijoada caseira',
+    'feijoada tradicional',
+    'Feijoada (feijão preto com carnes e linguiça)',
+    'feijoada com carnes',
+    'feijoada com linguiça e carne seca',
+    'feijoada (com linguiça e carne seca)',
+    'feijoada (feijão preto, linguiça e carne de porco)',
+  ])('descrição do mesmo prato: %s → feijoada', (label) => {
+    expect(canonicalVisionFoodName(label).name).toBe('feijoada')
+  })
+
+  it.each([
+    'feijoada vegana',
+    'feijoada de frutos do mar',
+    'feijoada com arroz e farofa',
+    'feijoada (com arroz, couve e farofa)',
+    'feijoada sem carne',
+    'feijoada ou feijão preto',
+    'carne da feijoada',
+    'linguiça da feijoada',
+    'feijão preto cozido',
+  ])('não é o prato puro: %s fica como está', (label) => {
+    expect(canonicalVisionFoodName(label).name).not.toBe('feijoada')
+  })
+
+  const hit = (id: number, name: string, kcal: number) => ({
+    id,
+    name,
+    category: null,
+    country: 'BR',
+    score: 0.4,
+    kcal_per_100g: kcal,
+    protein_g: 0,
+    carbs_g: 0,
+    fat_g: 0,
+  })
+
+  it('a IA nunca recebe feijão como candidato de uma feijoada', () => {
+    const candidates = [
+      hit(709, 'Feijão, preto, cozido', 77),
+      hit(710, 'Feijão, preto, cru', 324),
+      hit(33, 'Feijoada', 117),
+      hit(8573, 'Feijoada caseira', 152),
+    ]
+    expect(eligibleCandidates('feijoada vegana', candidates).map((c) => c.id)).toEqual([33, 8573])
+    // Quem pede feijão continua vendo feijão.
+    expect(eligibleCandidates('feijão preto cozido', candidates).map((c) => c.id)).toContain(709)
+  })
+
+  it('feijoada fora do dicionário: mesmo que a IA peça o feijão, não vale', async () => {
+    const label = 'feijoada vegana (feijão preto e legumes)'
+    WINDOWS[label] = [
+      [709, 'Feijão, preto, cozido', null, 0.34, 77.03, 4.48, 14.01, 0.54],
+      [33, 'Feijoada', 'Alimentos preparados', 0.23, 116.93, 8.67, 11.64, 6.48],
+    ]
+    const run = await calcVisionMealWithCatalogueChoice(
+      staging(),
+      [{ food_name: label, quantity_g: 250 }],
+      'BR',
+      undefined,
+      consumed,
+      async () => ({ id: 709 }),
+    )
+    delete WINDOWS[label]
+    expect(run.choices[0]?.candidates.map((c) => c.id)).not.toContain(709)
+    expect(run.result.items[0]?.matched_taco_id).not.toBe(709)
+  })
+
+  it('o componente "feijão preto cozido" continua sendo feijão', async () => {
+    const { item } = await photo('feijão preto cozido', 120)
+    expect(item?.matched_taco_id).not.toBe(33)
+  })
+})
+
+describe('revisão adversarial da feijoada (11/12)', () => {
+  it.each([
+    'porção de feijoada (feijão preto com carnes)',
+    'prato de feijoada',
+    'feijoada (feijão preto com carnes e costelinha)',
+    'feijoada (feijão preto com carnes defumadas)',
+    'feijoada com toucinho e linguiça',
+    'feijoada de feijão preto com carnes',
+  ])('%s → feijoada', (label) => {
+    expect(canonicalVisionFoodName(label).name).toBe('feijoada')
+  })
+
+  it('feijoada de feijão branco é outro prato', () => {
+    expect(canonicalVisionFoodName('feijoada de feijão branco').name).not.toBe('feijoada')
+  })
+
+  const beans = {
+    id: 709,
+    name: 'Feijão, preto, cozido',
+    category: null,
+    country: 'BR',
+    score: 0.34,
+    kcal_per_100g: 77,
+    protein_g: 0,
+    carbs_g: 0,
+    fat_g: 0,
+  }
+
+  it('o filtro vale quando "feijoada" não é a primeira palavra', () => {
+    expect(eligibleCandidates('porção grande de feijoada', [beans])).toEqual([])
+    // O feijão tirado da feijoada continua sendo feijão.
+    expect(eligibleCandidates('feijão preto da feijoada', [beans])).toHaveLength(1)
+  })
+
+  it.each([
+    'feijão preto ou feijoada',
+    'feijoada (feijão preto com carnes e linguiça) ou feijão preto',
+    'feijoada (feijão preto com carnes ou linguiça)',
+  ])('"%s": valor provisório pela feijoada, nunca por feijão ou carne', async (label) => {
+    const { item, choice } = await photo(label, 250)
+    expect(choice?.decision).toBe('ambiguous_name')
+    expect(item?.matched_taco_id).toBe(33)
+    expect(item?.kcal).toBeCloseTo(292.3, 0)
   })
 })

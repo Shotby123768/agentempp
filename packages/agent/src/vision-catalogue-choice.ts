@@ -48,6 +48,16 @@ interface SynonymEntry {
   patterns?: RegExp[]
 }
 
+// Descrição da feijoada tradicional ("(feijão preto com carnes e linguiça)").
+// Só carnes e o feijão: acompanhamento (arroz, farofa), "vegana" ou "frutos do
+// mar" não entram, porque já não são o prato da TACO.
+const FEIJOADA_WORD =
+  '(?:feijao|preto|carnes?|porco|suinas?|secas?|bovinas?|defumad[oa]s?|linguicas?|calabresa|paio|bacon|toucinho|costelas?|costelinhas?|lombo|pertences|com|de|e)'
+const FEIJOADA_LIST = `${FEIJOADA_WORD}(?:,? ${FEIJOADA_WORD})*`
+const DESCRIBED_FEIJOADA = new RegExp(
+  `^(?:(?:porcao|prato|tigela|cumbuca|concha) de )?feijoada(?: (?:completa|caseira|tradicional|brasileira))?(?: de feijao(?: preto)?)?(?: \\(${FEIJOADA_LIST}\\)| com ${FEIJOADA_LIST})?$`,
+)
+
 /**
  * Dicionário de sinônimos. Os dois pedidos do Luan e as variações que
  * apareceram na bateria de 08/12 para o MESMO alimento. Não junta alimentos
@@ -108,9 +118,16 @@ export const VISION_FOOD_SYNONYMS: readonly SynonymEntry[] = [
     variants: ['arroz amarelo', 'arroz com açafrão', 'arroz com cúrcuma'],
   },
   {
+    // Prato pronto: o nome puro cai na linha da TACO (TACO4:540). "Caseira"
+    // também, porque a TACO vale antes da "Feijoada caseira" do IBGE.
     canonical: 'feijoada',
-    variants: ['feijoada completa'],
-    patterns: [/^feijoada com (carnes e linguica|linguica e carnes)$/],
+    variants: [
+      'feijoada completa',
+      'feijoada caseira',
+      'feijoada tradicional',
+      'feijoada brasileira',
+    ],
+    patterns: [DESCRIBED_FEIJOADA],
   },
   { canonical: 'carne de porco cozida', variants: ['carne de porco de feijoada'] },
   { canonical: 'feijão preto cozido', variants: ['feijão preto com caldo', 'feijão preto'] },
@@ -366,6 +383,10 @@ export function eligibleCandidates(
   return candidates.filter((candidate) => {
     const name = plain(candidate.name)
     if (candidate.kcal_per_100g > 900) return false
+    // A busca de "feijoada (feijão preto…)" traz feijão em primeiro (77 kcal).
+    // "feijão preto da feijoada" pede o feijão e continua vendo feijão.
+    if (/\bfeijoada\b/.test(wanted) && !/^feijao\b/.test(wanted) && /^feijao\b/.test(name))
+      return false
     // Piso de densidade do motor (meal-pipeline, minKcalRules): empanado/frito
     // abaixo de 200 kcal/100 g é subregistro, então não chega à IA.
     if (BREADED_FRIED_NAME.test(wanted) && candidate.kcal_per_100g < BREADED_FRIED_MIN_KCAL)
@@ -570,6 +591,17 @@ function firstAlternative(name: string): string | null {
   return preparation && !TRAILING_PREPARATION.test(first) ? `${first} ${preparation}` : first
 }
 
+/**
+ * Uma das alternativas é a própria feijoada ("feijão preto ou feijoada", ou o
+ * "ou" dentro da descrição dela): o valor provisório é o da feijoada.
+ */
+function offersFeijoada(name: string): boolean {
+  return plain(name)
+    .replace(/\([^)]*\)/g, '')
+    .split(/\s+ou\s+/)
+    .some((alternative) => /^feijoada\b/.test(alternative.trim()))
+}
+
 /** Regras sobre a IDENTIDADE do alimento, antes da IA. null = fluxo normal. */
 async function identityRule(
   supabase: ServiceClient,
@@ -588,8 +620,11 @@ async function identityRule(
   if (isAmbiguousFoodName(input.food_name)) {
     // Valor provisório pela primeira alternativa; a pergunta é do rascunho
     // (`draftFromVisionItems` marca o item como `low_confidence`).
-    const first = firstAlternative(input.food_name)
-    if (!first) return null
+    const alternative = offersFeijoada(input.food_name)
+      ? 'feijoada'
+      : firstAlternative(input.food_name)
+    if (!alternative) return null
+    const first = canonicalVisionFoodName(alternative).name
     const priced = await price(first)
     const usable = priced && priced.kcal > 0 && priced.matched_taco_name !== GENERIC_DISH_ESTIMATE
     return {
