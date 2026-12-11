@@ -134,6 +134,12 @@ tocados (nem pelas regras nem pela IA).
   `draftFromVisionItems` marca o item como `low_confidence`, e ele vira pergunta.
 - **Faixa de gramas:** gordura (azeite, óleo, manteiga, margarina e a maionese
   pura) 1–40 g; molhos 10–250 g. Maionese de batata ou com legumes é salada.
+- **Escolhedor (a IA):** responde "nenhum" quando o preparo, o corte ou a espécie
+  não foram ditos, e quando o candidato traz um ingrediente que o nome não cita;
+  desempata só tipo ou variedade do mesmo alimento. "Açaí na tigela" usa a polpa
+  (granola e frutas são lidas à parte). O texto está travado por hash em
+  `packages/providers/src/vision/catalogue-choice-golden.test.ts`: mudar exige
+  rodar os casos com o modelo (`CATALOGUE_CHOICE_LIVE=1`).
 
 **Referência de prato pronto (decisão da equipe):** TACO primeiro, IBGE só quando
 a TACO não tem o prato. A feijoada usa a linha da TACO (`TACO4:540`,

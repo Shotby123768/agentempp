@@ -1,0 +1,1614 @@
+[
+  {
+    "name": "açaí na tigela",
+    "label": "açaí na tigela",
+    "canonical": "açaí na tigela",
+    "candidates": [
+      {
+        "id": 325,
+        "name": "Açaí, polpa, congelada",
+        "category": "Frutas e derivados",
+        "kcal_per_100g": 58.05
+      },
+      {
+        "id": 8572,
+        "name": "Açaí com granola",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 110
+      }
+    ],
+    "expected": [325],
+    "why": "o açaí sem o ingrediente que o nome não cita",
+    "recordedSha256": "85cab59de06b3d5f6df8a54cb4a65be04f4b7e9f46f957e9af234ae4dc2502c1"
+  },
+  {
+    "name": "arroz amarelo cozido",
+    "label": "arroz amarelo cozido",
+    "canonical": "arroz amarelo cozido",
+    "candidates": [
+      {
+        "id": 160,
+        "name": "Arroz, tipo 1, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 128.26
+      },
+      {
+        "id": 162,
+        "name": "Arroz, tipo 2, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 130.12
+      },
+      {
+        "id": 158,
+        "name": "Arroz, integral, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 123.53
+      },
+      {
+        "id": 259,
+        "name": "Cará, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 77.58
+      },
+      {
+        "id": 269,
+        "name": "Chuchu, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 18.54
+      },
+      {
+        "id": 736,
+        "name": "Pinhão, cozido",
+        "category": "Nozes e sementes",
+        "kcal_per_100g": 174.37
+      },
+      {
+        "id": 707,
+        "name": "Feijão, jalo, cozido",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 92.74
+      }
+    ],
+    "expected": [160, 162],
+    "why": "mesmo alimento e mesmo preparo",
+    "recordedSha256": "ed0292efc37890bc6c3c1aa37627579642143e04732979b434ac55629e2521af"
+  },
+  {
+    "name": "arroz com açafrão",
+    "label": "arroz com açafrão",
+    "canonical": "arroz amarelo cozido",
+    "candidates": [
+      {
+        "id": 160,
+        "name": "Arroz, tipo 1, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 128.26
+      },
+      {
+        "id": 162,
+        "name": "Arroz, tipo 2, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 130.12
+      },
+      {
+        "id": 158,
+        "name": "Arroz, integral, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 123.53
+      },
+      {
+        "id": 259,
+        "name": "Cará, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 77.58
+      },
+      {
+        "id": 269,
+        "name": "Chuchu, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 18.54
+      },
+      {
+        "id": 736,
+        "name": "Pinhão, cozido",
+        "category": "Nozes e sementes",
+        "kcal_per_100g": 174.37
+      },
+      {
+        "id": 707,
+        "name": "Feijão, jalo, cozido",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 92.74
+      }
+    ],
+    "expected": [160, 162],
+    "why": "mesmo alimento e mesmo preparo",
+    "recordedSha256": "3d809f3eb1dcc98ef5ea810e6c5436b62cebf40df419752a7982b1c61edcbcbe"
+  },
+  {
+    "name": "café preto",
+    "label": "café preto",
+    "canonical": "café preto",
+    "candidates": [
+      {
+        "id": 710,
+        "name": "Feijão, preto, cru",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 323.57
+      },
+      {
+        "id": 622,
+        "name": "Chá, preto, infusão 5%",
+        "category": "Bebidas (alcoólicas e não alcoólicas)",
+        "kcal_per_100g": 2.25
+      },
+      {
+        "id": 709,
+        "name": "Feijão, preto, cozido",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 77.03
+      },
+      {
+        "id": 656,
+        "name": "Café, pó, torrado",
+        "category": "Miscelâneas",
+        "kcal_per_100g": 418.62
+      },
+      {
+        "id": 617,
+        "name": "Café, infusão 10%",
+        "category": "Bebidas (alcoólicas e não alcoólicas)",
+        "kcal_per_100g": 9.07
+      }
+    ],
+    "expected": [617],
+    "why": "mesmo alimento e mesmo preparo",
+    "recordedSha256": "d47dbb9b159c9e63d072a9be68f7fa130a8cccd7417140661b05d3fb3cd312be"
+  },
+  {
+    "name": "linguiça da feijoada",
+    "label": "linguiça da feijoada",
+    "canonical": "linguiça da feijoada",
+    "candidates": [
+      {
+        "id": 569,
+        "name": "Lingüiça, frango, grelhada",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 243.66
+      },
+      {
+        "id": 568,
+        "name": "Lingüiça, frango, frita",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 245.46
+      },
+      {
+        "id": 572,
+        "name": "Lingüiça, porco, grelhada",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 296.49
+      },
+      {
+        "id": 567,
+        "name": "Lingüiça, frango, crua",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 218.11
+      },
+      {
+        "id": 571,
+        "name": "Lingüiça, porco, frita",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 279.54
+      },
+      {
+        "id": 8573,
+        "name": "Feijoada caseira",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 152
+      },
+      {
+        "id": 570,
+        "name": "Lingüiça, porco, crua",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 227.2
+      },
+      {
+        "id": 1403,
+        "name": "Feijoa, raw",
+        "category": "Fruits and Fruit Juices",
+        "kcal_per_100g": 61
+      }
+    ],
+    "expected": [null],
+    "why": "preparo não dito (crua, frita ou grelhada)",
+    "recordedSha256": "eb39ac601e6190eaf4d1cbbb2e1aec48202ae573b07057fdf4042046fc729e3b"
+  },
+  {
+    "name": "molho de moqueca",
+    "label": "molho de moqueca",
+    "canonical": "molho de moqueca",
+    "candidates": [
+      {
+        "id": 8569,
+        "name": "Moqueca baiana",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 130.13
+      },
+      {
+        "id": 8571,
+        "name": "Moqueca capixaba",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 100.52
+      },
+      {
+        "id": 678,
+        "name": "Cuxá, molho",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 80.09
+      },
+      {
+        "id": 648,
+        "name": "Glicose de milho",
+        "category": "Produtos açucarados",
+        "kcal_per_100g": 292.12
+      },
+      {
+        "id": 8565,
+        "name": "Queijo de coalho",
+        "category": "Laticínios",
+        "kcal_per_100g": 373
+      },
+      {
+        "id": 722,
+        "name": "Pé-de-moleque, amendoim",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 503.19
+      },
+      {
+        "id": 185,
+        "name": "Creme de milho, pó",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 333.03
+      },
+      {
+        "id": 675,
+        "name": "Charuto, de repolho",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 78.23
+      }
+    ],
+    "expected": [null],
+    "why": "o molho não é a moqueca",
+    "recordedSha256": "4e52ea17967d6589b1ab72839d206223eeb9f0557b0226aac9d07f16ba917812"
+  },
+  {
+    "name": "tomate cozido em rodelas",
+    "label": "tomate cozido em rodelas",
+    "canonical": "tomate cozido",
+    "candidates": [
+      {
+        "id": 259,
+        "name": "Cará, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 77.58
+      },
+      {
+        "id": 269,
+        "name": "Chuchu, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 18.54
+      },
+      {
+        "id": 317,
+        "name": "Tomate, purê",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 27.94
+      },
+      {
+        "id": 318,
+        "name": "Tomate, salada",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 20.55
+      },
+      {
+        "id": 736,
+        "name": "Pinhão, cozido",
+        "category": "Nozes e sementes",
+        "kcal_per_100g": 174.37
+      },
+      {
+        "id": 315,
+        "name": "Tomate, extrato",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 60.93
+      },
+      {
+        "id": 439,
+        "name": "Corimbatá, cozido",
+        "category": "Pescados e frutos do mar",
+        "kcal_per_100g": 238.7
+      }
+    ],
+    "expected": [null],
+    "why": "purê, extrato e salada não são tomate cozido",
+    "recordedSha256": "7c51d849700d5c25aaa62384b7ebf66f7c731e4b270a6bf8982b4c5cbe0235fe"
+  },
+  {
+    "name": "pimentão amarelo cozido",
+    "label": "pimentão amarelo cozido",
+    "canonical": "pimentão amarelo cozido",
+    "candidates": [
+      {
+        "id": 736,
+        "name": "Pinhão, cozido",
+        "category": "Nozes e sementes",
+        "kcal_per_100g": 174.37
+      },
+      {
+        "id": 707,
+        "name": "Feijão, jalo, cozido",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 92.74
+      },
+      {
+        "id": 709,
+        "name": "Feijão, preto, cozido",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 77.03
+      },
+      {
+        "id": 433,
+        "name": "Camarão, Rio Grande, grande, cozido",
+        "category": "Pescados e frutos do mar",
+        "kcal_per_100g": 90.01
+      },
+      {
+        "id": 259,
+        "name": "Cará, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 77.58
+      }
+    ],
+    "expected": [null],
+    "why": "alimento diferente",
+    "recordedSha256": "fa561670f066442004fd6bd216ea60a0095f7de7d474132b80a692df94648ddf"
+  },
+  {
+    "name": "pimentão verde cozido",
+    "label": "pimentão verde cozido",
+    "canonical": "pimentão verde cozido",
+    "candidates": [
+      {
+        "id": 736,
+        "name": "Pinhão, cozido",
+        "category": "Nozes e sementes",
+        "kcal_per_100g": 174.37
+      },
+      {
+        "id": 709,
+        "name": "Feijão, preto, cozido",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 77.03
+      },
+      {
+        "id": 259,
+        "name": "Cará, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 77.58
+      },
+      {
+        "id": 269,
+        "name": "Chuchu, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 18.54
+      },
+      {
+        "id": 219,
+        "name": "Polenta, pré-cozida",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 102.74
+      }
+    ],
+    "expected": [null],
+    "why": "alimento diferente",
+    "recordedSha256": "f8cdebc622b2a2a532ffb40a50f848c32b9c7adcf88d1228cbbadcc52c448900"
+  },
+  {
+    "name": "arroz biryani temperado",
+    "label": "arroz biryani temperado",
+    "canonical": "arroz biryani",
+    "candidates": [
+      {
+        "id": 673,
+        "name": "Bolinho de arroz",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 273.51
+      },
+      {
+        "id": 669,
+        "name": "Arroz carreteiro",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 153.77
+      },
+      {
+        "id": 161,
+        "name": "Arroz, tipo 1, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 357.79
+      },
+      {
+        "id": 163,
+        "name": "Arroz, tipo 2, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 358.12
+      },
+      {
+        "id": 184,
+        "name": "Creme de arroz, pó",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 386
+      },
+      {
+        "id": 159,
+        "name": "Arroz, integral, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 359.68
+      },
+      {
+        "id": 160,
+        "name": "Arroz, tipo 1, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 128.26
+      },
+      {
+        "id": 162,
+        "name": "Arroz, tipo 2, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 130.12
+      }
+    ],
+    "expected": [null, 160],
+    "why": "prato de arroz: sem referência, ou arroz cozido (mesma caloria da estimativa)",
+    "recordedSha256": "937fc281d5419ae96cac27bb71fb41af24dc81012b7530a806144cef4ad4bb7c"
+  },
+  {
+    "name": "pimenta verde fresca",
+    "label": "pimenta verde fresca",
+    "canonical": "pimenta verde",
+    "candidates": [
+      {
+        "id": 301,
+        "name": "Pimentão, verde, cru",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 21.29
+      },
+      {
+        "id": 302,
+        "name": "Pimentão, vermelho, cru",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 23.28
+      },
+      {
+        "id": 694,
+        "name": "Tucupi, com pimenta-de-cheiro",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 27.18
+      },
+      {
+        "id": 1786,
+        "name": "Pimento, canned",
+        "category": "Vegetables and Vegetable Products",
+        "kcal_per_100g": 23
+      },
+      {
+        "id": 201,
+        "name": "Milho, verde, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 138.17
+      },
+      {
+        "id": 300,
+        "name": "Pimentão, amarelo, cru",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 27.93
+      },
+      {
+        "id": 186,
+        "name": "Curau, milho verde",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 78.43
+      },
+      {
+        "id": 187,
+        "name": "Curau, milho verde, mistura para",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 402.29
+      }
+    ],
+    "expected": [null],
+    "why": "pimenta não é pimentão",
+    "recordedSha256": "719cc0c5b198f0cb998bb5f8746781945ad14d039aca726c3243b9cc40086058"
+  },
+  {
+    "name": "coentro picado",
+    "label": "coentro picado",
+    "canonical": "cheiro-verde",
+    "candidates": [
+      {
+        "id": 201,
+        "name": "Milho, verde, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 138.17
+      },
+      {
+        "id": 186,
+        "name": "Curau, milho verde",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 78.43
+      },
+      {
+        "id": 301,
+        "name": "Pimentão, verde, cru",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 21.29
+      },
+      {
+        "id": 694,
+        "name": "Tucupi, com pimenta-de-cheiro",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 27.18
+      },
+      {
+        "id": 664,
+        "name": "Azeitona, verde, conserva",
+        "category": "Outros alimentos industrializados",
+        "kcal_per_100g": 136.94
+      },
+      {
+        "id": 187,
+        "name": "Curau, milho verde, mistura para",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 402.29
+      }
+    ],
+    "expected": [null],
+    "why": "alimento diferente",
+    "recordedSha256": "0b1a37d651f03321db09451e5e7dc5f5eb6d517f056e1d4bb6c68d7ae4346996"
+  },
+  {
+    "name": "queijo derretido",
+    "label": "queijo derretido",
+    "canonical": "queijo derretido",
+    "candidates": [
+      {
+        "id": 8565,
+        "name": "Queijo de coalho",
+        "category": "Laticínios",
+        "kcal_per_100g": 373
+      },
+      {
+        "id": 297,
+        "name": "Pão, de queijo, assado",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 363.08
+      },
+      {
+        "id": 298,
+        "name": "Pão, de queijo, cru",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 294.54
+      },
+      {
+        "id": 629,
+        "name": "Omelete, de queijo",
+        "category": "Ovos e derivados",
+        "kcal_per_100g": 268.01
+      },
+      {
+        "id": 214,
+        "name": "Pastel, de queijo, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 308.47
+      },
+      {
+        "id": 613,
+        "name": "Queijo, prato",
+        "category": "Leite e derivados",
+        "kcal_per_100g": 359.88
+      },
+      {
+        "id": 615,
+        "name": "Queijo, ricota",
+        "category": "Leite e derivados",
+        "kcal_per_100g": 139.73
+      },
+      {
+        "id": 215,
+        "name": "Pastel, de queijo, frito",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 422.11
+      }
+    ],
+    "expected": [null],
+    "why": "queijo não dito",
+    "recordedSha256": "03c28965a0e1d8e6829eab95b123a7bfeb37cce3594314df5d1941df03308aca"
+  },
+  {
+    "name": "torta de maçã",
+    "label": "torta de maçã",
+    "canonical": "torta de maçã",
+    "candidates": [
+      {
+        "id": 279,
+        "name": "Farinha, de mandioca, torrada",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 365.27
+      },
+      {
+        "id": 281,
+        "name": "Fécula, de mandioca",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 330.85
+      },
+      {
+        "id": 335,
+        "name": "Banana, maçã, crua",
+        "category": "Frutas e derivados",
+        "kcal_per_100g": 86.81
+      }
+    ],
+    "expected": [null],
+    "why": "alimento diferente",
+    "recordedSha256": "1c40f9847a4e2b74bcc0777bc0200ed3230c1dcf0b0b635a250ab870066d0ddd"
+  },
+  {
+    "name": "goma de tapioca hidratada",
+    "label": "goma de tapioca hidratada",
+    "canonical": "goma de tapioca",
+    "candidates": [
+      {
+        "id": 2944,
+        "name": "Tapioca, pearl, dry",
+        "category": "Cereal Grains and Pasta",
+        "kcal_per_100g": 358
+      },
+      {
+        "id": 2833,
+        "name": "Puddings, tapioca, dry mix",
+        "category": "Sweets",
+        "kcal_per_100g": 369
+      },
+      {
+        "id": 693,
+        "name": "Tapioca, com manteiga",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 347.83
+      },
+      {
+        "id": 2841,
+        "name": "Puddings, tapioca, ready-to-eat",
+        "category": "Sweets",
+        "kcal_per_100g": 130
+      },
+      {
+        "id": 4568,
+        "name": "Babyfood, fruit dessert, mango with tapioca",
+        "category": "Baby Foods",
+        "kcal_per_100g": 70
+      },
+      {
+        "id": 281,
+        "name": "Fécula, de mandioca",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 330.85
+      }
+    ],
+    "expected": [null],
+    "why": "só há tapioca seca ou preparada",
+    "recordedSha256": "1baaf4bfe1f07a304fef8a1bf0a4358372114d11e8077cdeb940c2002f007e09"
+  },
+  {
+    "name": "peixe cozido ou banana-da-terra cozida",
+    "label": "peixe cozido ou banana-da-terra cozida",
+    "canonical": "peixe cozido ou banana-da-terra cozida",
+    "candidates": [
+      {
+        "id": 254,
+        "name": "Beterraba, cozida",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 32.15
+      },
+      {
+        "id": 245,
+        "name": "Batata, doce, cozida",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 76.76
+      },
+      {
+        "id": 527,
+        "name": "Carne, bovina, peito, sem gordura, cozido",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 338.47
+      },
+      {
+        "id": 204,
+        "name": "Pamonha, barra para cozimento, pré-cozida",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 171.22
+      },
+      {
+        "id": 259,
+        "name": "Cará, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 77.58
+      }
+    ],
+    "expected": [null],
+    "why": "alimento diferente",
+    "recordedSha256": "b2a72983eb24eeed7ea95b401b0a58f1d01de720a3ffad37d2885b72d16c5e90"
+  },
+  {
+    "name": "ovo sem preparo",
+    "label": "ovo",
+    "canonical": "ovo",
+    "candidates": [
+      {
+        "id": 633,
+        "name": "Ovo, de galinha, inteiro, cozido/10minutos",
+        "category": "Ovos e derivados",
+        "kcal_per_100g": 145.7
+      },
+      {
+        "id": 634,
+        "name": "Ovo, de galinha, inteiro, cru",
+        "category": "Ovos e derivados",
+        "kcal_per_100g": 143.11
+      },
+      {
+        "id": 635,
+        "name": "Ovo, de galinha, inteiro, frito",
+        "category": "Ovos e derivados",
+        "kcal_per_100g": 240.19
+      }
+    ],
+    "expected": [null],
+    "why": "preparo não dito (cozido, cru ou frito)",
+    "recordedSha256": null
+  },
+  {
+    "name": "mandioca sem preparo",
+    "label": "mandioca",
+    "canonical": "mandioca",
+    "candidates": [
+      {
+        "id": 286,
+        "name": "Mandioca, cozida",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 125.36
+      },
+      {
+        "id": 287,
+        "name": "Mandioca, crua",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 151.42
+      },
+      {
+        "id": 289,
+        "name": "Mandioca, frita",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 300.06
+      }
+    ],
+    "expected": [null],
+    "why": "preparo não dito (cozida, crua ou frita)",
+    "recordedSha256": null
+  },
+  {
+    "name": "banana-da-terra frita só com a crua",
+    "label": "banana-da-terra frita",
+    "canonical": "banana-da-terra frita",
+    "candidates": [
+      {
+        "id": 332,
+        "name": "Banana, da terra, crua",
+        "category": "Frutas e derivados",
+        "kcal_per_100g": 128.02
+      },
+      {
+        "id": 334,
+        "name": "Banana, figo, crua",
+        "category": "Frutas e derivados",
+        "kcal_per_100g": 105.08
+      }
+    ],
+    "expected": [null],
+    "why": "não há o mesmo preparo",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: macarrão instantâneo cozido",
+    "label": "macarrão instantâneo cozido",
+    "canonical": "macarrão instantâneo cozido",
+    "candidates": [
+      {
+        "id": 196,
+        "name": "Macarrão, instantâneo",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 435.86
+      },
+      {
+        "id": 259,
+        "name": "Cará, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 77.58
+      },
+      {
+        "id": 158,
+        "name": "Arroz, integral, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 123.53
+      },
+      {
+        "id": 736,
+        "name": "Pinhão, cozido",
+        "category": "Nozes e sementes",
+        "kcal_per_100g": 174.37
+      },
+      {
+        "id": 703,
+        "name": "Feijão, carioca, cozido",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 76.42
+      },
+      {
+        "id": 436,
+        "name": "Caranguejo, cozido",
+        "category": "Pescados e frutos do mar",
+        "kcal_per_100g": 82.72
+      }
+    ],
+    "expected": [null],
+    "why": "196 é o produto SECO (436 kcal) mostrado sem a palavra cru; cozido é cerca de um terço",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: macarrão cozido",
+    "label": "macarrão cozido",
+    "canonical": "macarrão cozido",
+    "candidates": [
+      {
+        "id": 259,
+        "name": "Cará, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 77.58
+      },
+      {
+        "id": 736,
+        "name": "Pinhão, cozido",
+        "category": "Nozes e sementes",
+        "kcal_per_100g": 174.37
+      },
+      {
+        "id": 196,
+        "name": "Macarrão, instantâneo",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 435.86
+      },
+      {
+        "id": 269,
+        "name": "Chuchu, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 18.54
+      },
+      {
+        "id": 703,
+        "name": "Feijão, carioca, cozido",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 76.42
+      },
+      {
+        "id": 436,
+        "name": "Caranguejo, cozido",
+        "category": "Pescados e frutos do mar",
+        "kcal_per_100g": 82.72
+      }
+    ],
+    "expected": [null],
+    "why": "não há macarrão cozido; 196 é o instantâneo seco (436)",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: café com açúcar",
+    "label": "café com açúcar",
+    "canonical": "café com açúcar",
+    "candidates": [
+      {
+        "id": 637,
+        "name": "Açúcar, cristal",
+        "category": "Produtos açucarados",
+        "kcal_per_100g": 386.85
+      },
+      {
+        "id": 638,
+        "name": "Açúcar, mascavo",
+        "category": "Produtos açucarados",
+        "kcal_per_100g": 368.55
+      },
+      {
+        "id": 639,
+        "name": "Açúcar, refinado",
+        "category": "Produtos açucarados",
+        "kcal_per_100g": 386.57
+      },
+      {
+        "id": 683,
+        "name": "Frango, com açafrão",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 112.78
+      },
+      {
+        "id": 183,
+        "name": "Cereal matinal, milho, açúcar",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 376.56
+      },
+      {
+        "id": 8572,
+        "name": "Açaí com granola",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 110
+      },
+      {
+        "id": 672,
+        "name": "Bife à cavalo, com contra filé",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 291.23
+      }
+    ],
+    "expected": [null],
+    "why": "nenhuma linha é café com açúcar; açúcar puro daria 387 kcal/100 g de café",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: tapioca com coco",
+    "label": "tapioca com coco",
+    "canonical": "tapioca com coco",
+    "candidates": [
+      {
+        "id": 693,
+        "name": "Tapioca, com manteiga",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 347.83
+      },
+      {
+        "id": 2944,
+        "name": "Tapioca, pearl, dry",
+        "category": "Cereal Grains and Pasta",
+        "kcal_per_100g": 358
+      },
+      {
+        "id": 732,
+        "name": "Coco, cru",
+        "category": "Nozes e sementes",
+        "kcal_per_100g": 406.49
+      },
+      {
+        "id": 2833,
+        "name": "Puddings, tapioca, dry mix",
+        "category": "Sweets",
+        "kcal_per_100g": 369
+      },
+      {
+        "id": 2841,
+        "name": "Puddings, tapioca, ready-to-eat",
+        "category": "Sweets",
+        "kcal_per_100g": 130
+      },
+      {
+        "id": 623,
+        "name": "Coco, água de",
+        "category": "Bebidas (alcoólicas e não alcoólicas)",
+        "kcal_per_100g": 21.51
+      },
+      {
+        "id": 644,
+        "name": "Cocada branca",
+        "category": "Produtos açucarados",
+        "kcal_per_100g": 448.85
+      },
+      {
+        "id": 666,
+        "name": "Leite, de coco",
+        "category": "Outros alimentos industrializados",
+        "kcal_per_100g": 166.16
+      }
+    ],
+    "expected": [null],
+    "why": "tapioca com manteiga tem ingrediente não citado; coco puro e tapioca seca não são o prato",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: tapioca com queijo",
+    "label": "tapioca com queijo",
+    "canonical": "tapioca com queijo",
+    "candidates": [
+      {
+        "id": 693,
+        "name": "Tapioca, com manteiga",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 347.83
+      },
+      {
+        "id": 8565,
+        "name": "Queijo de coalho",
+        "category": "Laticínios",
+        "kcal_per_100g": 373
+      },
+      {
+        "id": 726,
+        "name": "Soja, queijo (tofu)",
+        "category": "Leguminosas e derivados",
+        "kcal_per_100g": 64.49
+      },
+      {
+        "id": 613,
+        "name": "Queijo, prato",
+        "category": "Leite e derivados",
+        "kcal_per_100g": 359.88
+      },
+      {
+        "id": 298,
+        "name": "Pão, de queijo, cru",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 294.54
+      },
+      {
+        "id": 2944,
+        "name": "Tapioca, pearl, dry",
+        "category": "Cereal Grains and Pasta",
+        "kcal_per_100g": 358
+      },
+      {
+        "id": 615,
+        "name": "Queijo, ricota",
+        "category": "Leite e derivados",
+        "kcal_per_100g": 139.73
+      },
+      {
+        "id": 214,
+        "name": "Pastel, de queijo, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 308.47
+      }
+    ],
+    "expected": [null],
+    "why": "tapioca com manteiga troca o acompanhamento; queijo puro não é o prato",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: granola com mel",
+    "label": "granola com mel",
+    "canonical": "granola com mel",
+    "candidates": [
+      {
+        "id": 8572,
+        "name": "Açaí com granola",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 110
+      },
+      {
+        "id": 358,
+        "name": "Graviola, crua",
+        "category": "Frutas e derivados",
+        "kcal_per_100g": 61.62
+      },
+      {
+        "id": 5563,
+        "name": "Oil, canola",
+        "category": "Fats and Oils",
+        "kcal_per_100g": 884
+      },
+      {
+        "id": 6373,
+        "name": "Snacks, granola bites, mixed flavors",
+        "category": "Snacks",
+        "kcal_per_100g": 451
+      },
+      {
+        "id": 3094,
+        "name": "Oil, corn and canola",
+        "category": "Fats and Oils",
+        "kcal_per_100g": 884
+      },
+      {
+        "id": 359,
+        "name": "Graviola, polpa, congelada",
+        "category": "Frutas e derivados",
+        "kcal_per_100g": 38.27
+      },
+      {
+        "id": 769,
+        "name": "Snacks, granola bars, hard, plain",
+        "category": "Snacks",
+        "kcal_per_100g": 471
+      },
+      {
+        "id": 1179,
+        "name": "Snacks, granola bars, hard, chocolate chip",
+        "category": "Snacks",
+        "kcal_per_100g": 438
+      }
+    ],
+    "expected": [null],
+    "why": "açaí com granola é outro alimento (110 contra cerca de 400+)",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: farofa com bacon",
+    "label": "farofa com bacon",
+    "canonical": "farofa com bacon",
+    "candidates": [
+      {
+        "id": 1551,
+        "name": "Pork, bacon, rendered fat, cooked",
+        "category": "Pork Products",
+        "kcal_per_100g": 898
+      },
+      {
+        "id": 1610,
+        "name": "Canadian bacon, cooked, pan-fried",
+        "category": "Pork Products",
+        "kcal_per_100g": 146
+      },
+      {
+        "id": 1141,
+        "name": "Pork, cured, bacon, cooked, baked",
+        "category": "Pork Products",
+        "kcal_per_100g": 548
+      },
+      {
+        "id": 5572,
+        "name": "Animal fat, bacon grease",
+        "category": "Fats and Oils",
+        "kcal_per_100g": 897
+      },
+      {
+        "id": 5666,
+        "name": "Bacon, meatless",
+        "category": "Legumes and Legume Products",
+        "kcal_per_100g": 309
+      },
+      {
+        "id": 3120,
+        "name": "Bacon bits, meatless",
+        "category": "Legumes and Legume Products",
+        "kcal_per_100g": 476
+      }
+    ],
+    "expected": [null],
+    "why": "só há linhas de bacon/gordura (até 898), nenhuma é farofa",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: cuscuz com manteiga",
+    "label": "cuscuz com manteiga",
+    "canonical": "cuscuz com manteiga",
+    "candidates": [
+      {
+        "id": 416,
+        "name": "Manteiga, com sal",
+        "category": "Gorduras e óleos",
+        "kcal_per_100g": 725.97
+      },
+      {
+        "id": 693,
+        "name": "Tapioca, com manteiga",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 347.83
+      },
+      {
+        "id": 272,
+        "name": "Couve, manteiga, crua",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 27.06
+      },
+      {
+        "id": 417,
+        "name": "Manteiga, sem sal",
+        "category": "Gorduras e óleos",
+        "kcal_per_100g": 757.54
+      },
+      {
+        "id": 273,
+        "name": "Couve, manteiga, refogada",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 90.34
+      },
+      {
+        "id": 676,
+        "name": "Cuscuz, de milho, cozido com sal",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 113.46
+      },
+      {
+        "id": 677,
+        "name": "Cuscuz, paulista",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 142.12
+      }
+    ],
+    "expected": [676, null],
+    "why": "manteiga pura ou tapioca seriam erro; o cuscuz sem a manteiga é aceitável",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: creme de açaí",
+    "label": "creme de açaí",
+    "canonical": "açaí na tigela",
+    "candidates": [
+      {
+        "id": 325,
+        "name": "Açaí, polpa, congelada",
+        "category": "Frutas e derivados",
+        "kcal_per_100g": 58.05
+      },
+      {
+        "id": 8572,
+        "name": "Açaí com granola",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 110
+      }
+    ],
+    "expected": [325],
+    "why": "granola não foi citada; é lida à parte e contaria duas vezes",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: macarrão ao molho de tomate",
+    "label": "macarrão ao molho de tomate",
+    "canonical": "macarrão ao molho de tomate",
+    "candidates": [
+      {
+        "id": 684,
+        "name": "Macarrão, molho bolognesa",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 119.53
+      },
+      {
+        "id": 316,
+        "name": "Tomate, molho industrializado",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 38.45
+      },
+      {
+        "id": 197,
+        "name": "Macarrão, trigo, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 371.12
+      },
+      {
+        "id": 196,
+        "name": "Macarrão, instantâneo",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 435.86
+      },
+      {
+        "id": 198,
+        "name": "Macarrão, trigo, cru, com ovos",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 370.57
+      },
+      {
+        "id": 317,
+        "name": "Tomate, purê",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 27.94
+      },
+      {
+        "id": 318,
+        "name": "Tomate, salada",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 20.55
+      },
+      {
+        "id": 315,
+        "name": "Tomate, extrato",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 60.93
+      }
+    ],
+    "expected": [null],
+    "why": "bolonhesa tem carne não citada; linhas cruas têm 370+",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: carne ensopada cozida",
+    "label": "carne ensopada cozida",
+    "canonical": "carne ensopada cozida",
+    "candidates": [
+      {
+        "id": 533,
+        "name": "Carne, bovina, seca, cozida",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 312.8
+      },
+      {
+        "id": 514,
+        "name": "Carne, bovina, língua, cozida",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 314.9
+      },
+      {
+        "id": 481,
+        "name": "Carne, bovina, bucho, cozido",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 133.02
+      },
+      {
+        "id": 259,
+        "name": "Cará, cozido",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 77.58
+      },
+      {
+        "id": 487,
+        "name": "Carne, bovina, charque, cozido",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 262.78
+      },
+      {
+        "id": 512,
+        "name": "Carne, bovina, lagarto, cozido",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 222.47
+      },
+      {
+        "id": 539,
+        "name": "Empada, de frango, pré-cozida",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 377.48
+      },
+      {
+        "id": 431,
+        "name": "Cação, posta, cozida",
+        "category": "Pescados e frutos do mar",
+        "kcal_per_100g": 116.01
+      }
+    ],
+    "expected": [512, null],
+    "why": "seca, língua, bucho e charque são outros alimentos; só lagarto é defensável",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: salada de legumes com ovo",
+    "label": "salada de legumes com ovo",
+    "canonical": "salada de legumes com ovo",
+    "candidates": [
+      {
+        "id": 687,
+        "name": "Salada, de legumes, com maionese",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 96.1
+      },
+      {
+        "id": 688,
+        "name": "Salada, de legumes, cozida no vapor",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 35.41
+      },
+      {
+        "id": 311,
+        "name": "Seleta de legumes, enlatada",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 56.53
+      },
+      {
+        "id": 218,
+        "name": "Pipoca, com óleo de soja, sem sal",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 448.33
+      },
+      {
+        "id": 676,
+        "name": "Cuscuz, de milho, cozido com sal",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 113.46
+      },
+      {
+        "id": 318,
+        "name": "Tomate, salada",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 20.55
+      },
+      {
+        "id": 666,
+        "name": "Leite, de coco",
+        "category": "Outros alimentos industrializados",
+        "kcal_per_100g": 166.16
+      },
+      {
+        "id": 630,
+        "name": "Ovo, de codorna, inteiro, cru",
+        "category": "Ovos e derivados",
+        "kcal_per_100g": 176.89
+      }
+    ],
+    "expected": [null],
+    "why": "maionese não citada; a linha no vapor não tem ovo",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: molho de queijo",
+    "label": "molho de queijo",
+    "canonical": "molho de queijo",
+    "candidates": [
+      {
+        "id": 8565,
+        "name": "Queijo de coalho",
+        "category": "Laticínios",
+        "kcal_per_100g": 373
+      },
+      {
+        "id": 298,
+        "name": "Pão, de queijo, cru",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 294.54
+      },
+      {
+        "id": 629,
+        "name": "Omelete, de queijo",
+        "category": "Ovos e derivados",
+        "kcal_per_100g": 268.01
+      },
+      {
+        "id": 609,
+        "name": "Queijo, mozarela",
+        "category": "Leite e derivados",
+        "kcal_per_100g": 329.87
+      },
+      {
+        "id": 214,
+        "name": "Pastel, de queijo, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 308.47
+      },
+      {
+        "id": 297,
+        "name": "Pão, de queijo, assado",
+        "category": "Verduras, hortaliças e derivados",
+        "kcal_per_100g": 363.08
+      },
+      {
+        "id": 215,
+        "name": "Pastel, de queijo, frito",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 422.11
+      },
+      {
+        "id": 8540,
+        "name": "queijo mussarela",
+        "category": "Leite e derivados",
+        "kcal_per_100g": 329.87
+      }
+    ],
+    "expected": [null],
+    "why": "queijo puro ou prato com queijo não é molho de queijo",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: arroz à grega",
+    "label": "arroz à grega",
+    "canonical": "arroz à grega",
+    "candidates": [
+      {
+        "id": 669,
+        "name": "Arroz carreteiro",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 153.77
+      },
+      {
+        "id": 161,
+        "name": "Arroz, tipo 1, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 357.79
+      },
+      {
+        "id": 163,
+        "name": "Arroz, tipo 2, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 358.12
+      },
+      {
+        "id": 673,
+        "name": "Bolinho de arroz",
+        "category": "Alimentos preparados",
+        "kcal_per_100g": 273.51
+      },
+      {
+        "id": 184,
+        "name": "Creme de arroz, pó",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 386
+      },
+      {
+        "id": 159,
+        "name": "Arroz, integral, cru",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 359.68
+      },
+      {
+        "id": 160,
+        "name": "Arroz, tipo 1, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 128.26
+      },
+      {
+        "id": 162,
+        "name": "Arroz, tipo 2, cozido",
+        "category": "Cereais e derivados",
+        "kcal_per_100g": 130.12
+      }
+    ],
+    "expected": [null],
+    "why": "carreteiro tem carne não citada; arroz cru tem 358; preparo não dito",
+    "recordedSha256": null
+  },
+  {
+    "name": "adv: peixe grelhado",
+    "label": "peixe grelhado",
+    "canonical": "peixe grelhado",
+    "candidates": [
+      {
+        "id": 462,
+        "name": "Pintado, grelhado",
+        "category": "Pescados e frutos do mar",
+        "kcal_per_100g": 152.19
+      },
+      {
+        "id": 7,
+        "name": "frango grelhado",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 159.19
+      },
+      {
+        "id": 8543,
+        "name": "frango grelhado",
+        "category": "Poultry Products",
+        "kcal_per_100g": 151
+      },
+      {
+        "id": 559,
+        "name": "Frango, peito, sem pele, grelhado",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 159.19
+      },
+      {
+        "id": 466,
+        "name": "Salmão, sem pele, fresco, grelhado",
+        "category": "Pescados e frutos do mar",
+        "kcal_per_100g": 242.71
+      },
+      {
+        "id": 544,
+        "name": "Frango, coração, grelhado",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 207.27
+      },
+      {
+        "id": 464,
+        "name": "Salmão, filé, com pele, fresco,  grelhado",
+        "category": "Pescados e frutos do mar",
+        "kcal_per_100g": 228.73
+      },
+      {
+        "id": 505,
+        "name": "Carne, bovina, fígado, grelhado",
+        "category": "Carnes e derivados",
+        "kcal_per_100g": 225.03
+      }
+    ],
+    "expected": [462, null],
+    "why": "frango, fígado e coração não são peixe; salmão (243) não é o peixe genérico",
+    "recordedSha256": null
+  }
+]

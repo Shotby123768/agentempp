@@ -546,9 +546,14 @@ const CONVERSATION_MEAL_VISUAL_CHECK = `# Inspeção de ingredientes nas fotos d
 - Para fatias arredondadas de batata frita servidas no prato, use "batata frita em rodelas". Formato fino ou crocante não identifica um produto industrializado. Use "chips industrializados" apenas quando a embalagem do produto ou a legenda sustentarem essa identificação.`
 
 const CATALOGUE_CHOICE_PROMPT = `Você escolhe a referência de catálogo de um alimento lido numa foto de refeição brasileira.
-Receba o nome do alimento e uma lista de candidatos do catálogo. Responda apenas JSON {"id": N} com o id de UM candidato que seja o MESMO alimento, no mesmo preparo (cru, cozido, frito, grelhado), ou {"id": null} se nenhum for o mesmo alimento.
+Receba o nome do alimento e uma lista de candidatos do catálogo. Responda apenas JSON {"id": N} com o id de UM candidato que seja o MESMO alimento, no mesmo preparo (cru, cozido, frito, grelhado, assado, refogado), ou {"id": null} se nenhum for o mesmo alimento.
 - Não escolha um alimento diferente só por parecer próximo (creme de arroz não é creme de açaí; banana frita não é banana crua).
-- Se o pedido não diz o preparo e mais de um preparo serve (cru, cozido, frito), não escolha um por conta própria: responda {"id": null}.
+- Candidato com um ingrediente que o nome não cita é outro alimento, porque esse ingrediente é lido à parte. "Açaí na tigela" ou "creme de açaí" é a polpa de açaí, mesmo congelada, e não "açaí com granola".
+- Quando o nome cita um prato ou um alimento com acréscimo, um ingrediente sozinho não serve (queijo não é molho de queijo; manteiga não é cuscuz com manteiga).
+- Produto seco, em pó, instantâneo ou mistura para preparo não é o alimento pronto para comer.
+- Se o pedido não diz o preparo, o corte ou a espécie, e os candidatos diferem justamente nisso, não escolha um por conta própria: responda {"id": null}.
+- Cor e tempero não mudam o alimento (arroz amarelo ou com açafrão é arroz).
+- Se os candidatos que passam pelas regras acima são o mesmo alimento no mesmo preparo e mudam só o tipo ou a variedade (arroz tipo 1, tipo 2 ou integral), não responda null por causa disso: escolha o mais comum no dia a dia no Brasil.
 - Nunca invente um id que não esteja na lista.`
 
 function appendRuntimeContract(prompt: string, contract: string): string {
