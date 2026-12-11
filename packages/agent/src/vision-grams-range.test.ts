@@ -79,7 +79,7 @@ describe('correção 3 — faixa de gramas', () => {
     const id = (name: string) =>
       gramsRangeCategory(name.normalize('NFD').replace(/\p{Diacritic}/gu, '')).id
     expect(id('torta de maçã')).toBe('sobremesas_doces')
-    expect(id('molho de moqueca')).toBe('molhos_gorduras')
+    expect(id('molho de moqueca')).toBe('molhos')
     expect(id('granola')).toBe('oleaginosas_complementos')
     expect(id('arroz biryani temperado')).toBe('pratos_mistos')
     expect(id('café preto')).toBe('bebidas')

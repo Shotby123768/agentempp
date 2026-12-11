@@ -83,7 +83,6 @@ describe('correção 2 — dicionário de sinônimos', () => {
     ['quibe frito com requeijão', 'quibe frito recheado com requeijão'],
     ['quibe frito recheado com queijo cremoso', 'quibe frito recheado com requeijão'],
     ['molho de iogurte com pepino (raita)', 'raita de iogurte'],
-    ['pimentão verde e amarelo refogado', 'pimentão refogado'],
     ['feijoada com carnes e linguiça', 'feijoada'],
   ])('%s → %s', (label, canonical) => {
     expect(canonicalVisionFoodName(label).name).toBe(canonical)

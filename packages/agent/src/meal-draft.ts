@@ -417,6 +417,11 @@ export function visionFoodIdentity(rawName: string): { name: string; count: numb
  * do limiar pede revisão. "2x ovo frito" mostra a contagem; as gramas
  * continuam as do Vision.
  */
+/** "peixe cozido ou banana-da-terra cozida": a visão não decidiu o alimento. */
+export function isAmbiguousFoodName(name: string): boolean {
+  return /\S\s+ou\s+(?!menos\b|mais\b|similar\b|sem\b)\S/iu.test(name)
+}
+
 export function draftFromVisionItems(
   items: unknown,
   confidenceThreshold: number,
@@ -435,7 +440,9 @@ export function draftFromVisionItems(
       typeof item.confidence === 'number' && Number.isFinite(item.confidence)
         ? Math.min(1, Math.max(0, item.confidence))
         : null
-    const lowConfidence = confidence == null || confidence < confidenceThreshold
+    // Nome com alternativa ("x ou y") vira pergunta, qualquer que seja a confiança.
+    const lowConfidence =
+      confidence == null || confidence < confidenceThreshold || isAmbiguousFoodName(name)
     candidates.push({
       candidate_id: candidateId(candidates.length, name),
       name,

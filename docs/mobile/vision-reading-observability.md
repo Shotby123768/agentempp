@@ -110,6 +110,36 @@ pedem porção de 79% para 22%, maçã limpa de 1/10 para 10/10
 Só ligar em ambiente de staging, com autorização do Eduardo e do Luan. As
 correções 2 (catálogo) e 3 (faixa de gramas) não têm ligação no app.
 
+## Regras do casamento (correção 2) e faixa de gramas (correção 3)
+
+Da conferência da rodada 3 contra a TACO (11/12/2026), travadas em
+`packages/agent/src/vision-catalogue-conferencia.test.ts`. Valem só no caminho
+`calcVisionMealWithCatalogueChoice`, e só sobre casamento aproximado ou dúvida.
+Histórico, rótulo, preparo pendente e **correção ativa do paciente** não são
+tocados (nem pelas regras nem pela IA).
+
+- **Equivalentes declarados**, sempre uma linha **verificada** do catálogo:
+  paneer → queijo minas frescal (TACO); raita → iogurte natural (TACO); granola →
+  *Cereals ready-to-eat, granola, homemade* (USDA, a TACO não tem). Valem para o
+  nome inteiro; um prato que contém o alimento não entra. A linha `granola`
+  (id 121) é um apelido não verificado: o banco recusa gravar refeição com ela.
+- **Prato composto:** um item não herda a linha de um prato só porque o nome do
+  prato o contém ("granola" × "Açaí com granola"); usa a linha verificada com o
+  próprio nome ou, sem ela, a estimativa da categoria.
+- **Legume ou tempero puro** nunca fica na estimativa de prato (150 kcal/100 g):
+  depois da IA, usa a linha crua do mesmo legume; sem ela, 30 kcal/100 g. Só vale
+  quando o nome é o vegetal, a cor e um preparo sem gordura extra.
+- **Nome com alternativa ("X ou Y"):** valor provisório pela primeira opção;
+  frito e empanado mantêm o cálculo do motor. Esta parte também vale no app:
+  `draftFromVisionItems` marca o item como `low_confidence`, e ele vira pergunta.
+- **Faixa de gramas:** gordura (azeite, óleo, manteiga, margarina e a maionese
+  pura) 1–40 g; molhos 10–250 g. Maionese de batata ou com legumes é salada.
+
+**Referência de prato pronto (decisão da equipe):** TACO primeiro, IBGE só quando
+a TACO não tem o prato. A feijoada ainda usa a linha do IBGE
+(`IBGE_ENDEF:244`, 152 kcal/100 g) porque a da TACO (≈117) não está no
+`food_db`.
+
 ## Fora do escopo
 
 Passos 2 e 3 do plano (endpoint interno e webhook) não foram feitos: para o

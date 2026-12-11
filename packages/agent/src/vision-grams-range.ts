@@ -14,12 +14,14 @@
  * pergunta a porção. Só roda no caminho da foto; hoje, só na bateria.
  */
 
-export const VISION_GRAMS_RANGE_VERSION = 'vision-grams-range.v1'
+export const VISION_GRAMS_RANGE_VERSION = 'vision-grams-range.v2'
 
 export interface GramsRangeCategory {
   id: string
   /** Aplica-se ao nome normalizado (minúsculas, sem acento). */
   match: RegExp
+  /** Casa também pelo nome inteiro, quando o núcleo enganaria. */
+  full_name?: RegExp
   /** Faixa em gramas. Com contagem, vale por unidade. */
   min_g: number
   max_g: number
@@ -40,12 +42,16 @@ export const VISION_GRAMS_RANGES: readonly GramsRangeCategory[] = [
     min_g: 1,
     max_g: 40,
   },
+  // Gordura pura: 250 g de azeite seriam 2.200 kcal. Maionese só vale pelo nome
+  // inteiro: "maionese de batata" e "maionese com legumes" são salada.
   {
-    id: 'molhos_gorduras',
-    match: /^(molho|vinagrete|raita|maionese|ketchup|mostarda|azeite|oleo|manteiga|margarina)/,
-    min_g: 3,
-    max_g: 250,
+    id: 'gorduras',
+    match: /^(azeite\b|oleo\b|manteiga\b(?!\s+de\s+amendoim)|margarina\b)/,
+    full_name: /^maionese( (caseira|light|tradicional|industrializada|verde))?$/,
+    min_g: 1,
+    max_g: 40,
   },
+  { id: 'molhos', match: /^(molho|vinagrete|raita|ketchup|mostarda)/, min_g: 10, max_g: 250 },
   {
     // Acompanhamentos cremosos de porção pequena (um acarajé leva ~50 g de
     // vatapá ou de caruru): não são um prato inteiro, o mínimo é baixo.
@@ -143,14 +149,16 @@ const normalize = (name: string) =>
 
 /** O núcleo do nome: antes de "com", "ao", "na", "e"... */
 function nameCore(key: string): string {
-  return key.split(/\s+(?:com|ao|a|na|no|em|e|\()\s*/u)[0]?.trim() || key
+  return key.split(/\s+(?:com|ao|a|na|no|em|e)(?=\s|$)|\s*\(/u)[0]?.trim() || key
 }
 
 export function gramsRangeCategory(name: string): GramsRangeCategory {
-  const core = nameCore(normalize(name))
+  const key = normalize(name)
+  const core = nameCore(key)
   return (
-    VISION_GRAMS_RANGES.find((category) => category.match.test(core)) ??
-    (VISION_GRAMS_RANGES.at(-1) as GramsRangeCategory)
+    VISION_GRAMS_RANGES.find(
+      (category) => category.full_name?.test(key) || category.match.test(core),
+    ) ?? (VISION_GRAMS_RANGES.at(-1) as GramsRangeCategory)
   )
 }
 
