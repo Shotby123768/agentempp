@@ -97,6 +97,12 @@ export function conversationSamplingForModel(model: string): Record<string, unkn
 // o cálculo já feito vale (decisão ai_error). Uma escolha típica leva 3–4 s.
 export const CATALOGUE_CHOICE_BUDGET_MS = 10_000
 
+/** System prompt fixo do juiz da leitura dupla (nível 5 da medição). */
+export const MEAL_JUDGE_SYSTEM_PROMPT = [
+  'Você recebe uma foto de refeição e duas leituras independentes dela.',
+  'Devolva uma única leitura final no mesmo formato, mantendo só itens que a foto sustenta, com gramas da leitura mais plausível e o escopo da porção que a foto mostra.',
+].join('\n')
+
 /**
  * Esquema da refeição do Flow. Todos os campos que o prompt pede são
  * obrigatórios, inclusive `personal_portion_scope`. `shared_preparation`
@@ -1020,6 +1026,72 @@ export class GeminiVision {
     }
     current()
     return projectConversationImageResult('meal', meal)
+  }
+
+  /**
+   * Juiz da leitura dupla: recebe a foto e as duas leituras (traços) e devolve
+   * uma leitura final no mesmo schema estrito da refeição do Flow. Uma
+   * resposta inutilizável vira erro; quem chama mantém a fusão.
+   */
+  async judgeMealReadings(
+    imageUrl: string,
+    readings: [MealReadingTrace, MealReadingTrace],
+    options: { userMessage?: string; signal?: AbortSignal } = {},
+  ): Promise<MealReadingTrace> {
+    const text = [
+      `Leitura 1:\n${JSON.stringify(readings[0])}`,
+      `Leitura 2:\n${JSON.stringify(readings[1])}`,
+      ...(options.userMessage
+        ? [`Mensagem do usuário junto com a foto: "${options.userMessage}"`]
+        : []),
+    ].join('\n\n')
+    const completion = await this.client.chat.completions.create(
+      {
+        model: this.model,
+        temperature: 0,
+        max_tokens: 2048,
+        ...conversationSamplingForModel(this.model),
+        response_format: {
+          type: 'json_schema' as const,
+          json_schema: structuredClone(CONVERSATION_MEAL_JSON_SCHEMA) as unknown as {
+            name: string
+            strict: boolean
+            schema: Record<string, unknown>
+          },
+        },
+        messages: [
+          { role: 'system', content: MEAL_JUDGE_SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content: [
+              { type: 'image_url', image_url: { url: imageUrl } },
+              { type: 'text', text },
+            ],
+          },
+        ],
+      },
+      { timeout: 12_000, maxRetries: 0, ...(options.signal ? { signal: options.signal } : {}) },
+    )
+    const choice = completion.choices[0]
+    const content = choice?.message?.content ?? ''
+    const problem = strictMealOutputProblem(content, choice?.finish_reason)
+    if (problem !== null && problem !== 'missing_scope')
+      throw new Error(`Meal judge output unusable: ${problem}`)
+    const parsed = parseJsonLoose(content)
+    const scope = (PERSONAL_PORTION_SCOPES as readonly unknown[]).includes(
+      parsed.personal_portion_scope,
+    )
+      ? (parsed.personal_portion_scope as PersonalPortionScope)
+      : null
+    return {
+      model: this.model,
+      personal_portion_scope: scope,
+      items: normalizeMealOutputItems(parsed.items).map((item) => ({
+        name: item.name,
+        quantity_g_estimate: item.quantity_g_estimate,
+        model_confidence: item.confidence,
+      })),
+    }
   }
 
   /**

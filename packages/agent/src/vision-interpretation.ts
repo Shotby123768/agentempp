@@ -3,8 +3,25 @@
  * e gramas dos itens); nunca no cálculo nem na escolha de catálogo. Cada
  * melhoria fica atrás de uma chave de ambiente desligada por padrão.
  */
-import type { VisionMealAnalysis } from '@mpp/providers'
-import { canonicalVisionFoodName, VISION_FOOD_SYNONYMS } from './vision-catalogue-choice.js'
+import {
+  type ConversationImageResult,
+  conversationImageFailureCategory,
+  type GeminiVision,
+  type MealReadingTrace,
+  type PersonalPortionScope,
+  type VisionMealAnalysis,
+} from '@mpp/providers'
+import {
+  isSharedPreparationMissingQuantity,
+  MULTIPLE_INDIVIDUAL_SERVINGS_CONTEXT,
+  SHARED_DISH_SERVING_CONTEXT,
+  UNVERIFIED_SERVING_CONTEXT,
+} from '@mpp/providers/vision/conversation-photo-serving'
+import {
+  canonicalVisionFoodName,
+  normalizeVisionLabel,
+  VISION_FOOD_SYNONYMS,
+} from './vision-catalogue-choice.js'
 import { applyVisionGramsRange } from './vision-grams-range.js'
 
 export type BatteryLevel = '0' | '1' | '2' | '3' | '4a' | '4b' | '5'
@@ -138,4 +155,375 @@ export function postProcessMealItems(
     return { ...item, name, quantity_g_estimate: grams }
   })
   return { items: out, adjustments }
+}
+
+// ---------------------------------------------------------------------------
+// Leitura dupla, fusão e juiz
+// ---------------------------------------------------------------------------
+
+/** Depois que o primário termina, o secundário tem no máximo este tempo a mais. */
+export const SECONDARY_READ_GRACE_MS = 3000
+
+export interface ConversationImageReader {
+  analyzeConversationImage: GeminiVision['analyzeConversationImage']
+  judgeMealReadings?: GeminiVision['judgeMealReadings']
+}
+
+export type ReadingAgreementStatus = 'agreed' | 'only_primary' | 'only_secondary' | 'grams_disagree'
+
+export interface InterpretationTrace {
+  level_flags: MealInterpretationFlags
+  /** 1 ou 2 (3 com juiz). */
+  readings: MealReadingTrace[]
+  adjustments: ItemAdjustment[]
+  agreement: Array<{ name: string; status: ReadingAgreementStatus }>
+  portion_scope_final: PersonalPortionScope | null
+  /** Por que não houve fusão (ou `null` quando houve, ou sem leitura dupla). */
+  secondary_error: string | null
+  judge_used: boolean
+}
+
+type ConversationReadResult = Awaited<ReturnType<GeminiVision['analyzeConversationImage']>>
+type MealItem = VisionMealAnalysis['items'][number]
+type MealAnalysis = Extract<ConversationImageResult, { status: 'ready' }>['analysis'] & {
+  type: 'meal'
+}
+
+/** Fração de "em dúvida" do app (abaixo do limiar 0,6). */
+const DOUBT_CONFIDENCE = 0.5
+const MAX_MEAL_ITEMS = 30
+const ALTERNATIVE = /\bou\b/iu
+const SCOPE_RANK: Record<PersonalPortionScope, number> = {
+  single: 0,
+  multiple: 1,
+  shared: 2,
+  unclear: 3,
+}
+const scopeRank = (scope: PersonalPortionScope | null) => SCOPE_RANK[scope ?? 'unclear']
+const SCOPE_CONTEXT: Record<Exclude<PersonalPortionScope, 'single'>, string> = {
+  multiple: MULTIPLE_INDIVIDUAL_SERVINGS_CONTEXT,
+  shared: SHARED_DISH_SERVING_CONTEXT,
+  unclear: UNVERIFIED_SERVING_CONTEXT,
+}
+const SERVING_CONTEXTS = new Set<unknown>(Object.values(SCOPE_CONTEXT))
+
+function mealOf(result: ConversationReadResult): MealAnalysis | null {
+  return result.status === 'ready' && result.analysis.type === 'meal'
+    ? (result.analysis as MealAnalysis)
+    : null
+}
+
+/** Aplica nome padrão e faixa de gramas (Task 3) aos itens de um resultado. */
+function postProcessResult(
+  result: ConversationReadResult,
+  flags: Pick<MealInterpretationFlags, 'canonicalNames' | 'gramsRange'>,
+): { result: ConversationReadResult; adjustments: ItemAdjustment[] } {
+  const meal = mealOf(result)
+  if (!meal) return { result, adjustments: [] }
+  const processed = postProcessMealItems(meal.items, flags)
+  if (processed.adjustments.length === 0) return { result, adjustments: [] }
+  return {
+    result: { ...result, analysis: { ...meal, items: processed.items } } as ConversationReadResult,
+    adjustments: processed.adjustments,
+  }
+}
+
+/**
+ * Confiança original do modelo para cada item do resultado, casada pelo nome
+ * normalizado depois do mesmo pós-processamento (nunca pela posição). Item
+ * sem par no traço fica com a própria confiança do resultado.
+ */
+function modelConfidences(
+  items: MealItem[],
+  trace: MealReadingTrace | null,
+  flags: Pick<MealInterpretationFlags, 'canonicalNames' | 'gramsRange'>,
+): number[] {
+  const byName = new Map<string, number>()
+  if (trace) {
+    const names = postProcessMealItems(
+      trace.items.map((i) => ({
+        name: i.name,
+        quantity_g_estimate: i.quantity_g_estimate,
+        confidence: i.model_confidence,
+      })),
+      flags,
+    ).items
+    names.forEach((item, index) => {
+      const key = normalizeVisionLabel(item.name)
+      const confidence = trace.items[index]?.model_confidence ?? item.confidence
+      const previous = byName.get(key)
+      byName.set(key, previous === undefined ? confidence : Math.min(previous, confidence))
+    })
+  }
+  return items.map((item) => byName.get(normalizeVisionLabel(item.name)) ?? item.confidence)
+}
+
+interface FusionInput {
+  items: MealItem[]
+  confidences: number[]
+}
+
+function fuseItems(
+  primary: FusionInput,
+  secondary: FusionInput,
+): { items: MealItem[]; agreement: InterpretationTrace['agreement'] } {
+  const secondaryByKey = new Map<string, number[]>()
+  secondary.items.forEach((item, index) => {
+    const key = normalizeVisionLabel(item.name)
+    secondaryByKey.set(key, [...(secondaryByKey.get(key) ?? []), index])
+  })
+  const usedSecondary = new Set<number>()
+  const items: MealItem[] = []
+  const agreement: InterpretationTrace['agreement'] = []
+  primary.items.forEach((item, index) => {
+    const candidates = secondaryByKey.get(normalizeVisionLabel(item.name)) ?? []
+    const match = candidates.find((i) => !usedSecondary.has(i))
+    const other = match === undefined ? undefined : secondary.items[match]
+    const confidence = primary.confidences[index] ?? item.confidence
+    if (match === undefined || other === undefined) {
+      items.push({ ...item, confidence: DOUBT_CONFIDENCE })
+      agreement.push({ name: item.name, status: 'only_primary' })
+      return
+    }
+    usedSecondary.add(match)
+    const otherConfidence = secondary.confidences[match] ?? other.confidence
+    const a = item.quantity_g_estimate
+    const b = other.quantity_g_estimate
+    if (a === 0 || b === 0) {
+      // Gramas 0 = "pergunte a porção": nunca vira média.
+      items.push({
+        ...item,
+        quantity_g_estimate: 0,
+        confidence: Math.min(confidence, otherConfidence),
+      })
+      agreement.push({ name: item.name, status: 'agreed' })
+    } else if (Math.max(a, b) > 2 * Math.min(a, b)) {
+      items.push({ ...item, confidence: DOUBT_CONFIDENCE })
+      agreement.push({ name: item.name, status: 'grams_disagree' })
+    } else {
+      items.push({
+        ...item,
+        quantity_g_estimate: Math.round((a + b) / 2),
+        confidence: Math.min(confidence, otherConfidence),
+      })
+      agreement.push({ name: item.name, status: 'agreed' })
+    }
+  })
+  secondary.items.forEach((item, index) => {
+    if (usedSecondary.has(index)) return
+    items.push({ ...item, confidence: DOUBT_CONFIDENCE })
+    agreement.push({ name: item.name, status: 'only_secondary' })
+  })
+  return { items, agreement }
+}
+
+/**
+ * Monta o resultado final a partir do primário: escopo igual ao do primário
+ * mantém o `meal_context`, o zero de confiança e o preparo compartilhado dele;
+ * escopo mais severo zera tudo e usa a constante do escopo. Alternativas
+ * ("x ou y") ficam sempre com confiança 0.
+ */
+function finalizeMeal(
+  primaryResult: ConversationReadResult,
+  primaryMeal: MealAnalysis,
+  primaryScope: PersonalPortionScope | null,
+  finalScope: PersonalPortionScope | null,
+  items: MealItem[],
+): ConversationReadResult {
+  const sameScope = scopeRank(finalScope) === scopeRank(primaryScope)
+  let finalItems: MealItem[]
+  let mealContext = primaryMeal.meal_context
+  if (sameScope) {
+    const sharedPreparation =
+      primaryMeal.items.length === 1 && isSharedPreparationMissingQuantity(primaryMeal.items[0])
+    if (sharedPreparation) finalItems = primaryMeal.items
+    else if (SERVING_CONTEXTS.has(primaryMeal.meal_context))
+      finalItems = items.map((item) => ({ ...item, confidence: 0 }))
+    else finalItems = items
+  } else {
+    finalItems = items.map((item) => ({ ...item, confidence: 0 }))
+    mealContext =
+      SCOPE_CONTEXT[finalScope === null || finalScope === 'single' ? 'unclear' : finalScope]
+  }
+  finalItems = finalItems
+    .map((item) => (ALTERNATIVE.test(item.name) ? { ...item, confidence: 0 } : item))
+    .slice(0, MAX_MEAL_ITEMS)
+  const analysis: MealAnalysis = { ...primaryMeal, items: finalItems }
+  if (mealContext === undefined) delete analysis.meal_context
+  else analysis.meal_context = mealContext
+  return { ...primaryResult, analysis } as ConversationReadResult
+}
+
+function mostSevere(scopes: Array<PersonalPortionScope | null>): PersonalPortionScope | null {
+  // Empate fica com o primeiro (o primário).
+  return scopes.reduce((worst, scope) => (scopeRank(scope) > scopeRank(worst) ? scope : worst))
+}
+
+/**
+ * Lê a foto do Flow com o leitor primário e, com `flags.dualRead`, também com
+ * o secundário em paralelo, fundindo as duas leituras. A leitura dupla nunca
+ * transforma sucesso em erro: qualquer problema do secundário, do juiz ou da
+ * fusão deixa o resultado (pós-processado) do primário.
+ */
+export async function readConversationImage(input: {
+  imageUrl: string
+  userMessage?: string
+  purposeEnabled: () => boolean
+  primary: ConversationImageReader
+  secondary: ConversationImageReader | null
+  flags: MealInterpretationFlags
+}): Promise<{ result: ConversationReadResult; trace: InterpretationTrace }> {
+  const { flags, imageUrl } = input
+  const nameFlags = { canonicalNames: flags.canonicalNames, gramsRange: flags.gramsRange }
+  const readerOptions = (sink: { trace: MealReadingTrace | null }) => ({
+    ...(input.userMessage === undefined ? {} : { userMessage: input.userMessage }),
+    purposeEnabled: input.purposeEnabled,
+    onMealReading: (trace: MealReadingTrace) => {
+      sink.trace = trace
+    },
+  })
+  const primarySink: { trace: MealReadingTrace | null } = { trace: null }
+  const secondarySink: { trace: MealReadingTrace | null } = { trace: null }
+  const secondaryReader = flags.dualRead ? input.secondary : null
+
+  const primaryPromise = input.primary.analyzeConversationImage(
+    imageUrl,
+    readerOptions(primarySink),
+  )
+  type Settled =
+    | { status: 'fulfilled'; value: ConversationReadResult }
+    | { status: 'rejected'; reason: unknown }
+  const secondarySettled: Promise<Settled> | null = secondaryReader
+    ? Promise.allSettled([
+        secondaryReader.analyzeConversationImage(imageUrl, readerOptions(secondarySink)),
+      ]).then(([settled]) => settled as Settled)
+    : null
+
+  const primaryRaw = await primaryPromise
+  const primary = postProcessResult(primaryRaw, nameFlags)
+  const primaryScope = primarySink.trace?.personal_portion_scope ?? null
+  const trace: InterpretationTrace = {
+    level_flags: flags,
+    readings: primarySink.trace ? [primarySink.trace] : [],
+    adjustments: primary.adjustments,
+    agreement: [],
+    portion_scope_final: primaryScope,
+    secondary_error: null,
+    judge_used: false,
+  }
+  const primaryOnly = (reason: string | null) => {
+    trace.secondary_error = reason
+    return { result: primary.result, trace }
+  }
+  if (!secondarySettled || !flags.dualRead) {
+    return primaryOnly(flags.dualRead && !input.secondary ? 'secondary_unavailable' : null)
+  }
+
+  const primaryMeal = mealOf(primary.result)
+  if (!primaryMeal) return primaryOnly('primary_not_meal')
+  if (primaryMeal.nutrition_label_visible === true) return primaryOnly('primary_nutrition_label')
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const secondaryOutcome = await Promise.race([
+    secondarySettled,
+    new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), SECONDARY_READ_GRACE_MS)
+    }),
+  ])
+  clearTimeout(timer)
+  if (secondaryOutcome === 'timeout') return primaryOnly('secondary_timeout')
+  if (secondaryOutcome.status === 'rejected') {
+    const failure = conversationImageFailureCategory(secondaryOutcome.reason)
+    return primaryOnly(`secondary_failed:${failure.category}`)
+  }
+  if (secondarySink.trace) trace.readings.push(secondarySink.trace)
+  const secondary = postProcessResult(secondaryOutcome.value, nameFlags)
+  const secondaryMeal = mealOf(secondary.result)
+  if (!secondaryMeal) return primaryOnly('secondary_not_meal')
+  if (secondaryMeal.nutrition_label_visible === true)
+    return primaryOnly('secondary_nutrition_label')
+  if (secondaryMeal.items.length === 0) return primaryOnly('secondary_empty')
+
+  try {
+    const dualRead = flags.dualRead
+    const secondaryScope = secondarySink.trace?.personal_portion_scope ?? null
+    const fused = fuseItems(
+      {
+        items: primaryMeal.items,
+        confidences: modelConfidences(primaryMeal.items, primarySink.trace, nameFlags),
+      },
+      {
+        items: secondaryMeal.items,
+        confidences: modelConfidences(secondaryMeal.items, secondarySink.trace, nameFlags),
+      },
+    )
+    trace.agreement = fused.agreement
+    let finalScope =
+      dualRead.portionRule === 'cautious'
+        ? mostSevere([primaryScope, secondaryScope])
+        : primaryScope
+    let items = fused.items
+
+    const disagreement = fused.agreement.some((a) => a.status !== 'agreed')
+    const judge = input.primary.judgeMealReadings
+    if (
+      dualRead.judge &&
+      disagreement &&
+      judge &&
+      primarySink.trace &&
+      secondarySink.trace &&
+      input.purposeEnabled() === true
+    ) {
+      try {
+        const verdict = await judge.call(
+          input.primary,
+          imageUrl,
+          [primarySink.trace, secondarySink.trace],
+          {
+            ...(input.userMessage === undefined ? {} : { userMessage: input.userMessage }),
+          },
+        )
+        if (verdict.items.length > 0) {
+          const judged = postProcessMealItems(
+            verdict.items.map((i) => ({
+              name: i.name,
+              quantity_g_estimate: i.quantity_g_estimate,
+              confidence: i.model_confidence,
+            })),
+            nameFlags,
+          )
+          // Gramas 0 ("pergunte a porção") nunca são alteradas, nem pelo juiz.
+          const askPortion = new Set(
+            fused.items
+              .filter((item) => item.quantity_g_estimate === 0)
+              .map((item) => normalizeVisionLabel(item.name)),
+          )
+          items = judged.items.map((item) =>
+            askPortion.has(normalizeVisionLabel(item.name))
+              ? { ...item, quantity_g_estimate: 0 }
+              : item,
+          )
+          trace.adjustments = judged.adjustments
+          trace.readings.push(verdict)
+          trace.judge_used = true
+          // O juiz só pode deixar o escopo mais cauteloso, nunca afrouxar a regra.
+          if (dualRead.portionRule === 'cautious')
+            finalScope = mostSevere([finalScope, verdict.personal_portion_scope])
+        }
+      } catch {
+        // Juiz falhou: fica a fusão.
+      }
+    }
+    trace.portion_scope_final = finalScope
+    return {
+      result: finalizeMeal(primary.result, primaryMeal, primaryScope, finalScope, items),
+      trace,
+    }
+  } catch {
+    trace.agreement = []
+    trace.adjustments = primary.adjustments
+    trace.judge_used = false
+    trace.portion_scope_final = primaryScope
+    return primaryOnly('fusion_failed')
+  }
 }
