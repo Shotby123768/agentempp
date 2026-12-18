@@ -1249,7 +1249,8 @@ export class GeminiVision {
         {
           model: this.model,
           temperature: purpose === 'conversation' ? 0 : 0.2,
-          max_tokens: 2048,
+          // Contrato estrito: o raciocínio do gemini-3.8-flash consumia ~1967 dos 2048 tokens e cortava o JSON.
+          max_tokens: strict ? 4096 : 2048,
           ...(strict
             ? {
                 ...conversationSamplingForModel(this.model),

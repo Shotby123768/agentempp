@@ -81,14 +81,12 @@ export const VISION_FOOD_SYNONYMS: readonly SynonymEntry[] = [
     variants: ['amêndoa laminada', 'amêndoas fatiadas', 'amêndoa fatiada', 'lascas de amêndoa'],
   },
   { canonical: 'farofa', variants: ['farofa pronta', 'farofa de mandioca', 'farofa temperada'] },
-  { canonical: 'farofa com couve', variants: ['farofa com couve refogada'] },
   {
     canonical: 'bife bovino grelhado',
     variants: ['bife de carne bovina grelhado', 'bife grelhado', 'bife de carne grelhado'],
   },
   { canonical: 'presunto cozido', variants: ['presunto cozido fatiado', 'presunto fatiado'] },
   { canonical: 'queijo derretido', variants: ['queijo fatiado derretido'] },
-  { canonical: 'queijo paneer', variants: ['paneer', 'paneer ralado', 'queijo paneer ralado'] },
   {
     canonical: 'arroz biryani',
     variants: ['biryani'],
