@@ -1,3 +1,8 @@
+import {
+  canonicalNamesPromptAppendix,
+  readConversationImage,
+  mealInterpretationFlagsFromEnv,
+} from '@mpp/agent/vision-interpretation'
 import { createPrivateMediaCatalogV2, PrivateMediaCatalogError } from '@mpp/core/conversation-media'
 import { conversationPhotoWorkerEnabled } from '@mpp/core/conversation-photo-purpose'
 import type { ServiceClient } from '@mpp/db'
@@ -102,19 +107,32 @@ export function createPrivateMediaProcessingDependencies(
           : null
         const providerFetch = recorder?.fetch ?? options.providerFetch
         const strictContract = conversationMealContractFromEnv(env)
-        const vision = new GeminiVision({
+        const flags = mealInterpretationFlagsFromEnv(env)
+        const visionOptions = {
           ...(providerFetch ? { fetch: providerFetch } : {}),
           apiKey,
           heliconeApiKey: env.HELICONE_API_KEY,
-          // The retired Gemini 2.5 route has no endpoints. Only this photo
-          // worker needs the replacement. Keep other configured models.
-          model:
-            config.model === 'google/gemini-2.5-flash' ? 'google/gemini-3.8-flash' : config.model,
           nutritionLabelModel: config.nutrition_label_model,
           prompts: config.prompts,
           // Desligado por padrão: só VISION_STRICT_MEAL_CONTRACT=true o liga.
           ...(strictContract ? { conversationMealContract: strictContract } : {}),
+          // Desligado por padrão: só VISION_CANONICAL_NAMES=true o liga.
+          ...(flags.canonicalNames
+            ? { conversationMealPromptAppendix: canonicalNamesPromptAppendix() }
+            : {}),
+        }
+        const vision = new GeminiVision({
+          ...visionOptions,
+          // The retired Gemini 2.5 route has no endpoints. Only this photo
+          // worker needs the replacement. Keep other configured models.
+          model:
+            config.model === 'google/gemini-2.5-flash' ? 'google/gemini-3.8-flash' : config.model,
         })
+        // Segunda leitura só com VISION_DUAL_READ; mesmo fetch do gravador.
+        const secondary = flags.dualRead
+          ? new GeminiVision({ ...visionOptions, model: flags.dualRead.secondModel })
+          : null
+        let interpretation: unknown
         const record = (result: unknown, errorCategory: string | null) => {
           if (!recorder || !input.observation) return
           const observation = input.observation
@@ -132,6 +150,7 @@ export function createPrivateMediaProcessingDependencies(
                   vision_model_config: config.model,
                   nutrition_label_model: config.nutrition_label_model,
                   strict_meal_contract: strictContract ?? null,
+                  ...(interpretation === undefined ? {} : { interpretation }),
                 }),
                 calls: await recorder.calls(),
                 result,
@@ -153,14 +172,17 @@ export function createPrivateMediaProcessingDependencies(
         }
         let result: unknown
         try {
-          result = await vision.analyzeConversationImage(
-            `data:${input.mimeType};base64,${Buffer.from(input.bytes).toString('base64')}`,
-            {
-              userMessage: input.contextText ?? undefined,
-              purposeEnabled: () =>
-                privateConversationMediaWorkerEnabled(env) && conversationPhotoWorkerEnabled(env),
-            },
-          )
+          const read = await readConversationImage({
+            imageUrl: `data:${input.mimeType};base64,${Buffer.from(input.bytes).toString('base64')}`,
+            userMessage: input.contextText ?? undefined,
+            purposeEnabled: () =>
+              privateConversationMediaWorkerEnabled(env) && conversationPhotoWorkerEnabled(env),
+            primary: vision,
+            secondary,
+            flags,
+          })
+          result = read.result
+          interpretation = read.trace
         } catch (error) {
           record(null, conversationImageFailureCategory(error).category)
           throw error

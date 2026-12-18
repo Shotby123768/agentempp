@@ -108,3 +108,53 @@ it.each([
   expect(String(url)).toBe('https://openrouter.ai/api/v1/chat/completions')
   expect(JSON.parse(String(options?.body))).toMatchObject({ model: expectedModel })
 })
+
+async function runPhotoWorker(extraEnv: Record<string, string>) {
+  const { createPrivateMediaProcessingDependencies } = await import(
+    '../lib/private-conversation-media-dependencies.js'
+  )
+  const { resetRuntimeConfigCaches } = await import('../lib/runtime-config.js')
+  const { createClient } = await import('@supabase/supabase-js')
+  resetRuntimeConfigCaches()
+  const providerFetch = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async () => Response.json({ choices: [{ message: { content: 'other' } }] }))
+  const client = createClient('https://xitugspwfxkcluxvrdeg.supabase.co', 'synthetic-key', {
+    global: { fetch: async () => Response.json([]) },
+  })
+  const deps = createPrivateMediaProcessingDependencies(
+    client,
+    {
+      SUPABASE_URL: 'https://xitugspwfxkcluxvrdeg.supabase.co',
+      INNGEST_FUNCTION_SET: 'media-conversation-staging',
+      MOBILE_CONVERSATION_PRIVATE_CATALOG_ENABLED: 'true',
+      MOBILE_CONVERSATION_PHOTOS_ENABLED: 'true',
+      OPENROUTER_API_KEY: 'synthetic-key',
+      ...extraEnv,
+    },
+    { providerFetch },
+  )
+  const result = await deps.providers.analyzeImage({
+    bytes: new Uint8Array([255, 216, 255, 224]),
+    mimeType: 'image/jpeg',
+    contextText: null,
+  })
+  const models = providerFetch.mock.calls.map(([, options]) => JSON.parse(String(options?.body)).model)
+  return { result, models }
+}
+
+it('sem chaves o worker chama a leitura como hoje', async () => {
+  const { result, models } = await runPhotoWorker({})
+  expect(result).toMatchObject({ status: 'unsupported', classification: 'other' })
+  expect(models).toEqual(['google/gemini-3.8-flash'])
+})
+
+it('com VISION_DUAL_READ e modelo secundário há duas leituras', async () => {
+  const { result, models } = await runPhotoWorker({
+    VISION_DUAL_READ: 'true',
+    VISION_SECOND_READER_MODEL: 'openai/gpt-5-mini',
+  })
+  expect(result).toMatchObject({ status: 'unsupported', classification: 'other' })
+  expect(models).toHaveLength(2)
+  expect([...models].sort()).toEqual(['google/gemini-3.8-flash', 'openai/gpt-5-mini'])
+})
