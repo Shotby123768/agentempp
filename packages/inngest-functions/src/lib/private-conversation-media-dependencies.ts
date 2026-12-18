@@ -1,7 +1,6 @@
 import {
-  canonicalNamesPromptAppendix,
-  readConversationImage,
   mealInterpretationFlagsFromEnv,
+  readConversationImage,
 } from '@mpp/agent/vision-interpretation'
 import { createPrivateMediaCatalogV2, PrivateMediaCatalogError } from '@mpp/core/conversation-media'
 import { conversationPhotoWorkerEnabled } from '@mpp/core/conversation-photo-purpose'
@@ -11,13 +10,13 @@ import {
   conversationImageFailureCategory,
   conversationMealContractFromEnv,
   createVisionCallRecorder,
-  GeminiVision,
   GroqSTT,
   scheduleVisionObservabilityWrite,
   visionObservabilityEnabled,
   visionObservabilityVersions,
 } from '@mpp/providers'
 import type { PrivateConversationMediaProcessingPorts } from '../functions/private-conversation-media-processing.js'
+import { createFlowVisionReaders } from './flow-vision-readers.js'
 import { loadVisionConfig } from './runtime-config.js'
 
 /** Explicit private policy in the existing qualified staging worker only.
@@ -108,30 +107,16 @@ export function createPrivateMediaProcessingDependencies(
         const providerFetch = recorder?.fetch ?? options.providerFetch
         const strictContract = conversationMealContractFromEnv(env)
         const flags = mealInterpretationFlagsFromEnv(env)
-        const visionOptions = {
+        // Chaves desligadas por padrão (VISION_STRICT_MEAL_CONTRACT, VISION_CANONICAL_NAMES,
+        // VISION_DUAL_READ); o modelo secundário só existe com VISION_DUAL_READ.
+        const { primary: vision, secondary } = createFlowVisionReaders({
           ...(providerFetch ? { fetch: providerFetch } : {}),
           apiKey,
           heliconeApiKey: env.HELICONE_API_KEY,
-          nutritionLabelModel: config.nutrition_label_model,
-          prompts: config.prompts,
-          // Desligado por padrão: só VISION_STRICT_MEAL_CONTRACT=true o liga.
-          ...(strictContract ? { conversationMealContract: strictContract } : {}),
-          // Desligado por padrão: só VISION_CANONICAL_NAMES=true o liga.
-          ...(flags.canonicalNames
-            ? { conversationMealPromptAppendix: canonicalNamesPromptAppendix() }
-            : {}),
-        }
-        const vision = new GeminiVision({
-          ...visionOptions,
-          // The retired Gemini 2.5 route has no endpoints. Only this photo
-          // worker needs the replacement. Keep other configured models.
-          model:
-            config.model === 'google/gemini-2.5-flash' ? 'google/gemini-3.8-flash' : config.model,
+          config,
+          flags,
+          strictContract,
         })
-        // Segunda leitura só com VISION_DUAL_READ; mesmo fetch do gravador.
-        const secondary = flags.dualRead
-          ? new GeminiVision({ ...visionOptions, model: flags.dualRead.secondModel })
-          : null
         let interpretation: unknown
         const record = (result: unknown, errorCategory: string | null) => {
           if (!recorder || !input.observation) return
