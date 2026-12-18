@@ -70,6 +70,18 @@ export function conversationMealContractFromEnv(
 export const PERSONAL_PORTION_SCOPES = ['single', 'multiple', 'shared', 'unclear'] as const
 export type PersonalPortionScope = (typeof PERSONAL_PORTION_SCOPES)[number]
 
+/**
+ * O que o modelo leu numa foto do Flow, ANTES de `analyzeMeal` zerar as
+ * confianças por causa do escopo da porção. Só sai pelo callback
+ * `onMealReading`; nunca entra no resultado `conversation.image-result.v1`.
+ */
+export interface MealReadingTrace {
+  model: string
+  /** `null` = o campo veio ausente (ou inválido) na resposta usada. */
+  personal_portion_scope: PersonalPortionScope | null
+  items: Array<{ name: string; quantity_g_estimate: number; model_confidence: number }>
+}
+
 /** Amostragem fixa, enviada e registrada em todas as chamadas da foto do Flow. */
 export const CONVERSATION_VISION_SAMPLING = Object.freeze({ seed: 20261208, top_p: 0.1 })
 
@@ -822,7 +834,11 @@ export class GeminiVision {
    * generic analysis, including through model output or a caller caption. */
   async analyzeConversationImage(
     imageUrl: string,
-    options: { userMessage?: string; purposeEnabled?: () => boolean } = {},
+    options: {
+      userMessage?: string
+      purposeEnabled?: () => boolean
+      onMealReading?: (trace: MealReadingTrace) => void
+    } = {},
   ): Promise<ConversationImageResult> {
     const enabled = options.purposeEnabled
     let refused = false
@@ -916,10 +932,20 @@ export class GeminiVision {
       current()
       return projectConversationImageResult(classified, result)
     }
+    let mealTrace: MealReadingTrace | undefined
     let meal = await withVisionRecovery(() =>
-      this.analyzeMeal(imageUrl, userMessage, requestOptions, 'conversation'),
+      this.analyzeMeal(imageUrl, userMessage, requestOptions, 'conversation', (trace) => {
+        mealTrace = trace
+      }),
     )
     current()
+    if (mealTrace && options.onMealReading) {
+      try {
+        options.onMealReading(mealTrace)
+      } catch {
+        // Observabilidade nunca derruba a leitura.
+      }
+    }
     const composition =
       !meal.nutrition_label_visible &&
       !userMessage?.trim() &&
@@ -1124,6 +1150,7 @@ export class GeminiVision {
     userMessage?: string,
     requestOptions?: Pick<RequestOptions, 'signal' | 'timeout' | 'maxRetries'>,
     purpose?: 'conversation',
+    onMealReading?: (trace: MealReadingTrace) => void,
   ): Promise<VisionMealAnalysis> {
     const start = Date.now()
     const systemPrompt =
@@ -1304,6 +1331,22 @@ export class GeminiVision {
     const portionScopeMissing =
       strict &&
       (parsed.personal_portion_scope === undefined || parsed.personal_portion_scope === null)
+    if (purpose === 'conversation' && onMealReading) {
+      const scope = (PERSONAL_PORTION_SCOPES as readonly unknown[]).includes(
+        parsed.personal_portion_scope,
+      )
+        ? (parsed.personal_portion_scope as PersonalPortionScope)
+        : null
+      onMealReading({
+        model: this.model,
+        personal_portion_scope: scope,
+        items: itemsRaw.map((item) => ({
+          name: item.name,
+          quantity_g_estimate: item.quantity_g_estimate,
+          model_confidence: item.confidence,
+        })),
+      })
+    }
     if (
       purpose === 'conversation' &&
       !nutritionLabelVisible &&
