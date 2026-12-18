@@ -259,8 +259,11 @@ export async function runBatteryReading(
   deps: BatteryDeps,
 ): Promise<Record<string, unknown>> {
   const { env } = deps
-  const apiKey = env.OPENROUTER_API_KEY
-  if (!apiKey) throw new Error('OPENROUTER_API_KEY ausente')
+  // Só a bateria pode usar a chave de QA (VISION_BATTERY_OPENROUTER_KEY=qa).
+  const batteryKey = env.VISION_BATTERY_OPENROUTER_KEY === 'qa' ? 'qa' : 'default'
+  const keyName = batteryKey === 'qa' ? 'PERFORME_OPENROUTER_QA_RC_KEY' : 'OPENROUTER_API_KEY'
+  const apiKey = env[keyName]
+  if (!apiKey) throw new Error(`${keyName} ausente`)
   const flags = mealInterpretationFlagsForLevel(input.level, input.second_model ?? null)
   const config = await loadVisionConfig(deps.client)
   const threshold = await loadConfidenceThreshold(deps.client)
@@ -308,6 +311,7 @@ export async function runBatteryReading(
         repeat: input.repeat,
         photo_file: input.photo_file,
         second_model: input.second_model ?? null,
+        battery_key: batteryKey,
         vision_model_config: config.model,
         vision_model_effective_config: effectivePrimaryVisionModel(config.model),
         nutrition_label_model: config.nutrition_label_model ?? null,

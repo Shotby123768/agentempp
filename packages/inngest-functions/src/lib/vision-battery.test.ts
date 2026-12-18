@@ -188,6 +188,55 @@ describe('battery gate', () => {
   })
 })
 
+describe('battery OpenRouter key', () => {
+  const keys = {
+    OPENROUTER_API_KEY: 'default-key-synthetic',
+    PERFORME_OPENROUTER_QA_RC_KEY: 'qa-key-synthetic',
+  }
+  const auth = (t: ReturnType<typeof setup>) =>
+    t.provider.fetchFn.mock.calls.map(([, init]) => new Headers(init?.headers).get('authorization'))
+  const send = (t: ReturnType<typeof setup>, extra: Record<string, unknown> = {}) =>
+    t.handle(request(body(extra), { 'x-vision-battery-token': TOKEN }))
+
+  it("'qa' usa a chave de QA em todas as chamadas", async () => {
+    const t = setup({ ...previewEnv, ...keys, VISION_BATTERY_OPENROUTER_KEY: 'qa' })
+    const res = await send(t, { level: '4a', second_model: 'vendor/second-model' })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as any).versions.battery_key).toBe('qa')
+    expect(auth(t).length).toBeGreaterThan(2)
+    expect(new Set(auth(t))).toEqual(new Set(['Bearer qa-key-synthetic']))
+  })
+
+  it('padrão usa OPENROUTER_API_KEY', async () => {
+    for (const value of [undefined, 'other']) {
+      const t = setup({ ...previewEnv, ...keys, VISION_BATTERY_OPENROUTER_KEY: value })
+      const res = await send(t)
+      expect(((await res.json()) as any).versions.battery_key).toBe('default')
+      expect(new Set(auth(t))).toEqual(new Set(['Bearer default-key-synthetic']))
+    }
+  })
+
+  it("'qa' sem a chave dá 500, sem chamar o provedor, e o log não traz chave", async () => {
+    for (const qa of [undefined, '']) {
+      const t = setup({
+        ...previewEnv,
+        ...keys,
+        PERFORME_OPENROUTER_QA_RC_KEY: qa,
+        VISION_BATTERY_OPENROUTER_KEY: 'qa',
+      })
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const res = await send(t)
+      expect(res.status).toBe(500)
+      expect(t.provider.fetchFn).not.toHaveBeenCalled()
+      const logged = JSON.stringify(spy.mock.calls)
+      expect(logged).toContain('PERFORME_OPENROUTER_QA_RC_KEY')
+      expect(logged).not.toContain('default-key-synthetic')
+      expect(logged).not.toContain('qa-key-synthetic')
+      spy.mockRestore()
+    }
+  })
+})
+
 describe('runBatteryReading', () => {
   async function run(input: Record<string, unknown>) {
     const t = setup()
