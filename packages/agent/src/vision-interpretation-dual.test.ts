@@ -145,13 +145,57 @@ describe('leitura dupla e fusão', () => {
     expect(itemsOf(out.result)).toEqual([
       { name: 'arroz', quantity_g_estimate: 150, confidence: 0.9 },
       { name: 'feijão', quantity_g_estimate: 100, confidence: 0.5 },
-      { name: 'salada', quantity_g_estimate: 50, confidence: 0.5 },
     ])
-    expect(out.trace.agreement.map((a) => a.status)).toEqual([
-      'agreed',
-      'only_primary',
-      'only_secondary',
+    // Item só do secundário fica fora dos itens; só aparece no traço.
+    expect(out.trace.agreement).toEqual([
+      { name: 'arroz', status: 'agreed' },
+      { name: 'feijão', status: 'only_primary' },
+      { name: 'salada', status: 'only_secondary' },
     ])
+  })
+
+  it('contagem diferente: um item só, o do primário, em dúvida', async () => {
+    const out = await run(
+      reader(reading('a', 'single', [{ name: 'bolinho de acarajé', g: 180, c: 0.9 }])),
+      reader(reading('b', 'single', [{ name: '8x bolinho de acarajé', g: 480, c: 0.9 }])),
+      dual(),
+    )
+    expect(itemsOf(out.result)).toEqual([
+      { name: 'bolinho de acarajé', quantity_g_estimate: 180, confidence: 0.5 },
+    ])
+    expect(out.trace.agreement).toEqual([{ name: 'bolinho de acarajé', status: 'count_disagree' }])
+  })
+
+  it('nome inteiro igual casa antes do mesmo alimento com contagem', async () => {
+    const out = await run(
+      reader(reading('a', 'single', [{ name: 'ovo cozido', g: 50, c: 0.9 }])),
+      reader(
+        reading('b', 'single', [
+          { name: '2x ovo cozido', g: 100, c: 0.9 },
+          { name: 'ovo cozido', g: 50, c: 0.8 },
+        ]),
+      ),
+      dual(),
+    )
+    expect(itemsOf(out.result)).toEqual([
+      { name: 'ovo cozido', quantity_g_estimate: 50, confidence: 0.8 },
+    ])
+    expect(out.trace.agreement).toEqual([
+      { name: 'ovo cozido', status: 'agreed' },
+      { name: '2x ovo cozido', status: 'only_secondary' },
+    ])
+  })
+
+  it('mesma contagem: concorda e faz a média', async () => {
+    const out = await run(
+      reader(reading('a', 'single', [{ name: '2x ovo frito', g: 100, c: 0.9 }])),
+      reader(reading('b', 'single', [{ name: '2x ovo frito', g: 110, c: 0.85 }])),
+      dual(),
+    )
+    expect(itemsOf(out.result)).toEqual([
+      { name: '2x ovo frito', quantity_g_estimate: 105, confidence: 0.85 },
+    ])
+    expect(out.trace.agreement).toEqual([{ name: '2x ovo frito', status: 'agreed' }])
   })
 
   it('gramas mais que o dobro ficam em dúvida', async () => {

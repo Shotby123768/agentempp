@@ -169,7 +169,12 @@ export interface ConversationImageReader {
   judgeMealReadings?: GeminiVision['judgeMealReadings']
 }
 
-export type ReadingAgreementStatus = 'agreed' | 'only_primary' | 'only_secondary' | 'grams_disagree'
+export type ReadingAgreementStatus =
+  | 'agreed'
+  | 'only_primary'
+  | 'only_secondary'
+  | 'grams_disagree'
+  | 'count_disagree'
 
 export interface InterpretationTrace {
   level_flags: MealInterpretationFlags
@@ -263,29 +268,64 @@ interface FusionInput {
   confidences: number[]
 }
 
+/** Nome sem a contagem ("2x ovo" → "ovo") e a contagem (`null` sem prefixo). */
+function countAndFood(name: string): { count: number | null; food: string } {
+  const match = COUNT_PREFIX.exec(name)
+  return match
+    ? { count: Number(match[1]), food: normalizeVisionLabel(name.slice(match[0].length)) }
+    : { count: null, food: normalizeVisionLabel(name) }
+}
+
+/**
+ * Funde item a item sobre os itens do primário. O par é procurado primeiro
+ * pelo nome inteiro (contagem incluída) e depois pelo alimento sem contagem.
+ * Contagens diferentes → o item do primário fica em dúvida, sem média. Itens
+ * só do secundário NUNCA entram no resultado (somariam a mesma região duas
+ * vezes); aparecem só no traço como `only_secondary`.
+ */
 function fuseItems(
   primary: FusionInput,
   secondary: FusionInput,
 ): { items: MealItem[]; agreement: InterpretationTrace['agreement'] } {
-  const secondaryByKey = new Map<string, number[]>()
-  secondary.items.forEach((item, index) => {
-    const key = normalizeVisionLabel(item.name)
-    secondaryByKey.set(key, [...(secondaryByKey.get(key) ?? []), index])
-  })
+  const secondaryKeys = secondary.items.map((item) => ({
+    full: normalizeVisionLabel(item.name),
+    ...countAndFood(item.name),
+  }))
   const usedSecondary = new Set<number>()
+  const findMatch = (predicate: (key: (typeof secondaryKeys)[number]) => boolean) =>
+    secondaryKeys.findIndex((key, index) => !usedSecondary.has(index) && predicate(key))
+  // 1ª passada: nome inteiro igual (contagem incluída), para que "ovo cozido"
+  // case com "ovo cozido" e não com "2x ovo cozido".
+  const matches = primary.items.map((item) => {
+    const index = findMatch((key) => key.full === normalizeVisionLabel(item.name))
+    if (index >= 0) usedSecondary.add(index)
+    return index
+  })
+  // 2ª passada: mesmo alimento com contagem diferente ou ausente.
+  primary.items.forEach((item, position) => {
+    if (matches[position] !== -1) return
+    const { food } = countAndFood(item.name)
+    const index = findMatch((key) => key.food === food)
+    if (index >= 0) usedSecondary.add(index)
+    matches[position] = index
+  })
+
   const items: MealItem[] = []
   const agreement: InterpretationTrace['agreement'] = []
-  primary.items.forEach((item, index) => {
-    const candidates = secondaryByKey.get(normalizeVisionLabel(item.name)) ?? []
-    const match = candidates.find((i) => !usedSecondary.has(i))
-    const other = match === undefined ? undefined : secondary.items[match]
-    const confidence = primary.confidences[index] ?? item.confidence
-    if (match === undefined || other === undefined) {
+  primary.items.forEach((item, position) => {
+    const match = matches[position] ?? -1
+    const other = match >= 0 ? secondary.items[match] : undefined
+    const confidence = primary.confidences[position] ?? item.confidence
+    if (other === undefined) {
       items.push({ ...item, confidence: DOUBT_CONFIDENCE })
       agreement.push({ name: item.name, status: 'only_primary' })
       return
     }
-    usedSecondary.add(match)
+    if (countAndFood(item.name).count !== secondaryKeys[match]?.count) {
+      items.push({ ...item, confidence: DOUBT_CONFIDENCE })
+      agreement.push({ name: item.name, status: 'count_disagree' })
+      return
+    }
     const otherConfidence = secondary.confidences[match] ?? other.confidence
     const a = item.quantity_g_estimate
     const b = other.quantity_g_estimate
@@ -310,9 +350,7 @@ function fuseItems(
     }
   })
   secondary.items.forEach((item, index) => {
-    if (usedSecondary.has(index)) return
-    items.push({ ...item, confidence: DOUBT_CONFIDENCE })
-    agreement.push({ name: item.name, status: 'only_secondary' })
+    if (!usedSecondary.has(index)) agreement.push({ name: item.name, status: 'only_secondary' })
   })
   return { items, agreement }
 }
