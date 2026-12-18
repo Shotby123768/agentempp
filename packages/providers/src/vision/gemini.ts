@@ -85,6 +85,14 @@ export interface MealReadingTrace {
 /** Amostragem fixa, enviada e registrada em todas as chamadas da foto do Flow. */
 export const CONVERSATION_VISION_SAMPLING = Object.freeze({ seed: 20261208, top_p: 0.1 })
 
+/**
+ * Amostragem do contrato estrito por modelo. Google e OpenAI aceitam seed e
+ * top_p; a Anthropic não (via OpenRouter), então só vai `temperature: 0`.
+ */
+export function conversationSamplingForModel(model: string): Record<string, unknown> {
+  return model.startsWith('anthropic/') ? { temperature: 0 } : { ...CONVERSATION_VISION_SAMPLING }
+}
+
 // Orçamento do escolhedor de catálogo: ele roda depois da leitura e, se demorar,
 // o cálculo já feito vale (decisão ai_error). Uma escolha típica leva 3–4 s.
 export const CATALOGUE_CHOICE_BUDGET_MS = 10_000
@@ -195,6 +203,8 @@ export interface VisionConfig {
    * confiança zerada só porque o campo faltou.
    */
   conversationMealContract?: typeof CONVERSATION_MEAL_STRICT_CONTRACT
+  /** Anexado ao system prompt da refeição do Flow, depois da inspeção de ingredientes. */
+  conversationMealPromptAppendix?: string
 }
 
 export type VisionImageType = 'meal' | 'body' | 'scale' | 'nutrition_label' | 'equipment' | 'other'
@@ -709,8 +719,10 @@ export class GeminiVision {
   private nutritionLabelModel: string
   private prompts: Required<VisionPromptOverrides>
   private conversationMealContract: typeof CONVERSATION_MEAL_STRICT_CONTRACT | null
+  private conversationMealPromptAppendix: string
 
   constructor(cfg: VisionConfig & { prompts?: VisionPromptOverrides }) {
+    this.conversationMealPromptAppendix = cfg.conversationMealPromptAppendix ?? ''
     this.conversationMealContract =
       cfg.conversationMealContract === CONVERSATION_MEAL_STRICT_CONTRACT
         ? CONVERSATION_MEAL_STRICT_CONTRACT
@@ -851,7 +863,7 @@ export class GeminiVision {
       }
     }
     current()
-    const sampling = this.conversationMealContract ? CONVERSATION_VISION_SAMPLING : {}
+    const sampling = this.conversationMealContract ? conversationSamplingForModel(this.model) : {}
     const userMessage = options.userMessage,
       requestOptions = Object.freeze({
         timeout: 12_000,
@@ -1095,7 +1107,7 @@ export class GeminiVision {
   async analyzeEquipment(
     imageUrl: string,
     requestOptions?: Pick<RequestOptions, 'signal' | 'timeout' | 'maxRetries'>,
-    sampling: { seed?: number; top_p?: number } = {},
+    sampling: Record<string, unknown> = {},
   ): Promise<VisionEquipmentAnalysis> {
     const start = Date.now()
     const completion = await this.client.chat.completions.create(
@@ -1155,7 +1167,9 @@ export class GeminiVision {
     const start = Date.now()
     const systemPrompt =
       purpose === 'conversation'
-        ? `${this.prompts.meal}\n\n${CONVERSATION_MEAL_VISUAL_CHECK}`
+        ? `${this.prompts.meal}\n\n${CONVERSATION_MEAL_VISUAL_CHECK}${
+            this.conversationMealPromptAppendix ? `\n\n${this.conversationMealPromptAppendix}` : ''
+          }`
         : this.prompts.meal
     const strict = purpose === 'conversation' && this.conversationMealContract !== null
     const request = () =>
@@ -1166,7 +1180,7 @@ export class GeminiVision {
           max_tokens: 2048,
           ...(strict
             ? {
-                ...CONVERSATION_VISION_SAMPLING,
+                ...conversationSamplingForModel(this.model),
                 response_format: {
                   type: 'json_schema' as const,
                   json_schema: structuredClone(CONVERSATION_MEAL_JSON_SCHEMA) as unknown as {
@@ -1529,7 +1543,7 @@ export class GeminiVision {
     imageUrl: string,
     userMessage?: string,
     requestOptions?: Pick<RequestOptions, 'signal' | 'timeout' | 'maxRetries'>,
-    sampling: { seed?: number; top_p?: number } = {},
+    sampling: Record<string, unknown> = {},
   ): Promise<VisionNutritionLabelAnalysis> {
     const start = Date.now()
     // Usa nutritionLabelModel (Sonnet 4.6 Vision por default na config de
