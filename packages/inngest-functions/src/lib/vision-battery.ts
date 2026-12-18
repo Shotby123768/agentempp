@@ -368,7 +368,9 @@ export async function handleBatteryRequest(
     return badRequest('invalid_image')
   if (typeof payload.mime !== 'string' || !payload.mime.startsWith('image/'))
     return badRequest('invalid_mime')
-  if (['4a', '4b', '5'].includes(level) && !payload.second_model)
+  const secondModelOk =
+    typeof payload.second_model === 'string' && payload.second_model.trim() !== ''
+  if (['4a', '4b', '5'].includes(level) && !secondModelOk)
     return badRequest('second_model_required')
 
   const input: BatteryInput = {
@@ -376,14 +378,16 @@ export async function handleBatteryRequest(
     mime: payload.mime,
     ...(typeof payload.caption === 'string' ? { caption: payload.caption } : {}),
     level: level as BatteryLevel,
-    ...(typeof payload.second_model === 'string' ? { second_model: payload.second_model } : {}),
+    ...(secondModelOk ? { second_model: (payload.second_model as string).trim() } : {}),
     repeat: Number(payload.repeat) || 0,
     photo_file: String(payload.photo_file ?? ''),
   }
   try {
     const row = await runBatteryReading(input, { env, ...options.createDeps() })
     return Response.json(row)
-  } catch {
+  } catch (error) {
+    // Só a mensagem: nunca o código de acesso nem o corpo da requisição.
+    console.error('[vision-battery]', error instanceof Error ? error.message : String(error))
     return Response.json({ error: 'battery_failed' }, { status: 500 })
   }
 }

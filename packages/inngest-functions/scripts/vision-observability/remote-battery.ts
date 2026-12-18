@@ -17,10 +17,26 @@
  * Na pasta de fotos, um `manifest.json` opcional (como em battery.ts).
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
 import { arg } from './common.js'
+import {
+  curlArgs,
+  parseMaxCost,
+  parseRepeats,
+  rowCostUsd,
+  splitCurlOutput,
+} from './remote-battery-core.js'
 
 interface PhotoCase {
   file: string
@@ -36,8 +52,6 @@ const MIME: Record<string, string> = {
   '.heic': 'image/heic',
 }
 const LEVELS = ['0', '1', '2', '3', '4a', '4b', '5']
-// Custo desconhecido conta como uma leitura média, não como zero.
-const UNKNOWN_COST_USD = 0.007
 
 function loadCases(dir: string): PhotoCase[] {
   const manifest = join(dir, 'manifest.json')
@@ -66,40 +80,33 @@ function levelDir(out: string, level: string, secondModel: string | undefined): 
 
 function callRoute(
   deployment: string,
-  token: string,
+  headerFile: string,
   payloadFile: string,
 ): Record<string, unknown> {
+  // O código de acesso vai num arquivo 0600 (-H @arquivo), não no argv do
+  // processo filho. Nunca ecoar a linha de comando.
   const run = spawnSync(
     'vercel',
-    [
-      'curl',
-      '/api/internal/vision-battery',
-      '--deployment',
-      deployment,
-      '--',
-      '-sS',
-      '-X',
-      'POST',
-      '-H',
-      `x-vision-battery-token: ${token}`,
-      '-H',
-      'content-type: application/json',
-      '--data-binary',
-      `@${payloadFile}`,
-    ],
+    ['curl', '/api/internal/vision-battery', '--deployment', deployment, '--'].concat(
+      curlArgs(headerFile, payloadFile),
+    ),
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   )
-  // Nunca ecoar a linha de comando: ela leva o código de acesso.
   if (run.status !== 0) throw new Error(`vercel curl falhou (status ${run.status ?? 'sinal'})`)
+  const { status, body } = splitCurlOutput(run.stdout)
+  let parsed: Record<string, unknown> | null = null
   try {
-    const parsed = JSON.parse(run.stdout) as Record<string, unknown>
-    if (parsed.schema !== 'vision_reading.v1')
-      throw new Error(`resposta inesperada: ${String(parsed.error ?? 'sem schema')}`)
-    return parsed
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith('resposta inesperada')) throw error
-    throw new Error('resposta da rota não é JSON (rota fechada ou deploy sem a rota?)')
+    parsed = JSON.parse(body) as Record<string, unknown>
+  } catch {
+    // corpo vazio ou não JSON (404 da rota fechada)
   }
+  if (status !== 200 || parsed?.schema !== 'vision_reading.v1') {
+    const reason = typeof parsed?.error === 'string' ? `: ${parsed.error}` : ''
+    throw new Error(
+      `rota respondeu HTTP ${status}${reason} (404 = rota fechada ou deploy sem a rota)`,
+    )
+  }
+  return parsed
 }
 
 function main() {
@@ -110,8 +117,8 @@ function main() {
   const photos = arg('photos')
   const out = resolve(arg('out', `vision-battery-${new Date().toISOString().slice(0, 10)}`) ?? '')
   const levels = (arg('levels', '0') ?? '').split(',').map((l) => l.trim())
-  const repeats = Number(arg('repeats', '3'))
-  const maxCost = Number(arg('max-cost', '10'))
+  const repeats = parseRepeats(arg('repeats'))
+  const maxCost = parseMaxCost(arg('max-cost'))
   const secondModel = arg('second-model')
   const onlyCases = arg('cases')
     ?.split(',')
@@ -123,63 +130,70 @@ function main() {
   if (levels.some((l) => !LEVELS.includes(l))) throw new Error(`--levels: use ${LEVELS.join(',')}`)
   if (levels.some((l) => ['4a', '4b', '5'].includes(l)) && !secondModel)
     throw new Error('--second-model é obrigatório nos níveis 4a, 4b e 5')
-  if (!Number.isInteger(repeats) || repeats < 1 || repeats > 50) throw new Error('--repeats 1..50')
 
   const cases = loadCases(photos).filter(
     (c) => !onlyCases || onlyCases.some((name) => c.file.includes(name)),
   )
   if (cases.length === 0) throw new Error('Nenhuma foto encontrada')
-  const scratch = join(tmpdir(), `vision-battery-${process.pid}`)
-  mkdirSync(scratch, { recursive: true })
+  const photosDir: string = photos
+  const deploymentUrl: string = deployment
+  // mkdtemp cria o diretório com modo 0700.
+  const scratch = mkdtempSync(join(tmpdir(), 'vision-battery-'))
   const payloadFile = join(scratch, 'payload.json')
+  const headerFile = join(scratch, 'header.txt')
+  try {
+    writeFileSync(headerFile, `x-vision-battery-token: ${token}\n`, { mode: 0o600 })
+    chmodSync(headerFile, 0o600)
+    run()
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
 
-  let spent = 0
-  let stopped = false
-  for (const level of levels) {
-    if (stopped) break
-    const dir = levelDir(out, level, secondModel)
-    mkdirSync(dir, { recursive: true })
-    const jsonl = join(dir, 'vision_readings.jsonl')
-    writeFileSync(jsonl, '')
-    for (const photo of cases) {
-      const bytes = readFileSync(join(photos, photo.file))
-      const mime = MIME[extname(photo.file).toLowerCase()] ?? 'image/jpeg'
-      for (let repeat = 1; repeat <= repeats; repeat += 1) {
-        if (spent > maxCost) {
-          console.warn(`Teto de custo atingido (US$ ${spent.toFixed(4)}). Parando.`)
-          stopped = true
-          break
+  function run() {
+    let spent = 0
+    let stopped = false
+    for (const level of levels) {
+      if (stopped) break
+      const dir = levelDir(out, level, secondModel)
+      mkdirSync(dir, { recursive: true })
+      const jsonl = join(dir, 'vision_readings.jsonl')
+      writeFileSync(jsonl, '')
+      for (const photo of cases) {
+        const bytes = readFileSync(join(photosDir, photo.file))
+        const mime = MIME[extname(photo.file).toLowerCase()] ?? 'image/jpeg'
+        for (let repeat = 1; repeat <= repeats; repeat += 1) {
+          if (spent > maxCost) {
+            console.warn(`Teto de custo atingido (US$ ${spent.toFixed(4)}). Parando.`)
+            stopped = true
+            break
+          }
+          writeFileSync(
+            payloadFile,
+            JSON.stringify({
+              image_base64: bytes.toString('base64'),
+              mime,
+              ...(photo.caption ? { caption: photo.caption } : {}),
+              level,
+              ...(secondModel && ['4a', '4b', '5'].includes(level)
+                ? { second_model: secondModel }
+                : {}),
+              repeat,
+              photo_file: basename(photo.file),
+            }),
+          )
+          const row = callRoute(deploymentUrl, headerFile, payloadFile)
+          writeFileSync(jsonl, `${JSON.stringify(row)}\n`, { flag: 'a' })
+          spent += rowCostUsd(row)
+          console.log(
+            `nível ${level} ${photo.file} #${repeat}: ${String(row.result_status ?? '-')} | US$ ${spent.toFixed(4)}`,
+          )
+          if (stopped) break
         }
-        writeFileSync(
-          payloadFile,
-          JSON.stringify({
-            image_base64: bytes.toString('base64'),
-            mime,
-            ...(photo.caption ? { caption: photo.caption } : {}),
-            level,
-            ...(secondModel && ['4a', '4b', '5'].includes(level)
-              ? { second_model: secondModel }
-              : {}),
-            repeat,
-            photo_file: basename(photo.file),
-          }),
-        )
-        const row = callRoute(deployment, token, payloadFile)
-        writeFileSync(jsonl, `${JSON.stringify(row)}\n`, { flag: 'a' })
-        spent +=
-          row.cost_usd === null || row.cost_usd === undefined
-            ? UNKNOWN_COST_USD
-            : Number(row.cost_usd)
-        console.log(
-          `nível ${level} ${photo.file} #${repeat}: ${String(row.result_status ?? '-')} | US$ ${spent.toFixed(4)}`,
-        )
         if (stopped) break
       }
-      if (stopped) break
     }
+    console.log(`\nConcluído: US$ ${spent.toFixed(4)}. Saída em ${out}`)
   }
-  rmSync(scratch, { recursive: true, force: true })
-  console.log(`\nConcluído: US$ ${spent.toFixed(4)}. Saída em ${out}`)
 }
 
 try {

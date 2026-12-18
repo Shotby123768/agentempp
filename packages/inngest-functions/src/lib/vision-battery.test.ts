@@ -148,6 +148,33 @@ describe('battery gate', () => {
     expect(t.provider.fetchFn).not.toHaveBeenCalled()
   })
 
+  it.each([
+    '',
+    '   ',
+    5,
+    null,
+  ])('400 nos níveis de leitura dupla com second_model %j', async (second) => {
+    const t = setup()
+    for (const level of ['4a', '4b', '5']) {
+      const res = await t.handle(
+        request(body({ level, second_model: second }), { 'x-vision-battery-token': TOKEN }),
+      )
+      expect(res.status).toBe(400)
+    }
+    expect(t.provider.fetchFn).not.toHaveBeenCalled()
+  })
+
+  it('500 registra a causa sem o código de acesso', async () => {
+    const t = setup({ ...previewEnv, OPENROUTER_API_KEY: '' })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await t.handle(request(body(), { 'x-vision-battery-token': TOKEN }))
+    expect(res.status).toBe(500)
+    const logged = JSON.stringify(spy.mock.calls)
+    expect(logged).toContain('OPENROUTER_API_KEY')
+    expect(logged).not.toContain(TOKEN)
+    spy.mockRestore()
+  })
+
   it('200 com o código certo devolve a linha com outcomes e repeat/photo_file nos versions', async () => {
     const t = setup()
     const res = await t.handle(request(body(), { 'x-vision-battery-token': TOKEN }))
