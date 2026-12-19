@@ -50,9 +50,9 @@ igual à env `VISION_BATTERY_TOKEN` do deployment.
    Para usar um novo, publique um preview do projeto `agentempp-media-worker-staging`
    a partir deste branch (Root Directory `apps/admin`).
    Antes do deploy, apague o `.env.local` que o `vercel link` cria.
-2. **Token.** Use o `VISION_BATTERY_TOKEN` (env de Preview) que o Thiago passar no
-   privado. Se preferir, cadastre um novo: `vercel env add VISION_BATTERY_TOKEN preview
-   --sensitive` e depois publique um preview novo. Salve-o num arquivo:
+2. **Token.** Gere um valor aleatório (`openssl rand -hex 32`), cadastre-o com
+   `vercel env add VISION_BATTERY_TOKEN preview --sensitive` e publique um preview novo
+   (passo 1). Salve o mesmo valor num arquivo local:
    `printf 'VISION_BATTERY_TOKEN=%s\n' "<token>" > ~/.vision-battery.env && chmod 600 ~/.vision-battery.env`.
 3. **Chave da IA.** A rota usa a `OPENROUTER_API_KEY` do worker. Se ela estiver sem
    crédito (erro 402), defina `VISION_BATTERY_OPENROUTER_KEY=qa` no Preview para usar
