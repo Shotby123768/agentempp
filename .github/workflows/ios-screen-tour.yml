@@ -4,6 +4,8 @@ name: iOS - passeio visual pelas telas
 # (dados de exemplo, sem servidor) e guarda prints e vídeo de cada tela.
 on:
   workflow_dispatch:
+  push:
+    branches: [tour/visualizar-telas]
 
 jobs:
   tour:
