@@ -3,8 +3,6 @@
 launch:--ui-testing-prompt14-loaded
 wait:3
 shot:hoje
-tab:tab.registrar
-shot:registrar
-tap:register.refeicao
+tab:tab.progresso
 wait:2
-shot:refeicao
+shot:progresso
