@@ -1,0 +1,126 @@
+name: iOS - sessão ao vivo (6 h)
+
+# Liga um Mac, compila o app uma vez e fica vigiando a branch live/ui.
+# A cada commit novo: recompila só o que mudou, executa .preview/steps.txt
+# no simulador e publica os prints na branch live/preview-out.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-live-session
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  live:
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      WATCH_BRANCH: live/ui
+      OUT_BRANCH: live/preview-out
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: live/ui
+          fetch-depth: 1
+
+      - name: Preparar Xcode e iPhone simulado
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$XC"; xcodebuild -version
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys,re
+          d=json.load(sys.stdin)["devices"]; c=[]
+          for rt,devs in d.items():
+              if "iOS" not in rt: continue
+              v=tuple(int(x) for x in re.findall(r"\d+",rt.split("iOS")[-1])[:2])
+              for x in devs:
+                  if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]: c.append((v,x["name"],x["udid"]))
+          c.sort(); print(c[-1][2])')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+
+      - name: Sessão ao vivo
+        run: |
+          set +e +o pipefail
+          cd "$GITHUB_WORKSPACE"
+          START=$(date +%s); LIMIT=$((345*60))
+          OUT="$RUNNER_TEMP/out"; PUB="$RUNNER_TEMP/pub"
+          DD="$RUNNER_TEMP/dd"
+          publish () {  # $1 = sha, $2 = estado, $3 = mensagem
+            rm -rf "$PUB"; mkdir -p "$PUB/prints"
+            cp -R "$OUT"/. "$PUB/" 2>/dev/null || true
+            if [ -f "$PUB/video.mp4" ] && command -v ffmpeg >/dev/null; then
+              ffmpeg -v error -y -i "$PUB/video.mp4" -vf "fps=30,scale=390:-2" -c:v libx264 -crf 28 -an -movflags +faststart "$PUB/v.mp4" && mv "$PUB/v.mp4" "$PUB/video.mp4"
+            fi
+            [ -f "$PUB/video.mp4" ] && [ $(stat -f%z "$PUB/video.mp4") -gt 90000000 ] && rm "$PUB/video.mp4"
+            python3 -c 'import json,sys,time; json.dump({"sha":sys.argv[1],"estado":sys.argv[2],"mensagem":sys.argv[3],"hora_utc":time.strftime("%H:%M:%S"),"sessao_restante_min":int(sys.argv[4])},open(sys.argv[5],"w"),ensure_ascii=False,indent=1)' \
+              "$1" "$2" "$3" "$(( (LIMIT - ($(date +%s)-START)) / 60 ))" "$PUB/status.json"
+            ( cd "$PUB" && git init -q && git checkout -q -b out \
+              && git -c user.name=sessao-ao-vivo -c user.email=sessao@users.noreply.github.com add -A \
+              && git -c user.name=sessao-ao-vivo -c user.email=sessao@users.noreply.github.com commit -qm "preview $1 ($2)" \
+              && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" out:"$OUT_BRANCH" ) || echo "falha ao publicar"
+          }
+
+          extract () {
+            mkdir -p "$OUT/prints"; rm -rf "$RUNNER_TEMP/att"
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/r.xcresult" --output-path "$RUNNER_TEMP/att" >/dev/null 2>&1 || return 0
+            python3 - <<'EOF'
+          import json, os, shutil
+          att = os.path.join(os.environ["RUNNER_TEMP"], "att"); out = os.path.join(os.environ["RUNNER_TEMP"], "out")
+          avisos = []
+          for t in json.load(open(os.path.join(att, "manifest.json"))):
+              for a in t.get("attachments", []):
+                  name = (a.get("suggestedHumanReadableName") or a["exportedFileName"]).split("_")[0]
+                  src = os.path.join(att, a["exportedFileName"])
+                  if name.startswith("live-"):
+                      shutil.copy(src, os.path.join(out, "prints", name.replace("live-", "") + ".png"))
+                  elif name.startswith("aviso"):
+                      avisos.append(open(src, errors="ignore").read())
+          open(os.path.join(out, "avisos.txt"), "w").write("\n".join(avisos))
+          EOF
+          }
+
+          LAST=""
+          FIRST=1
+          while [ $(( $(date +%s) - START )) -lt $LIMIT ]; do
+            git fetch -q origin "$WATCH_BRANCH" || { sleep 15; continue; }
+            SHA=$(git rev-parse FETCH_HEAD)
+            if [ "$SHA" = "$LAST" ]; then sleep 15; continue; fi
+            git reset -q --hard "$SHA"
+            LAST="$SHA"; T0=$(date +%s)
+            rm -rf "$OUT"; mkdir -p "$OUT/prints"
+            [ $FIRST = 1 ] && publish "$SHA" "compilando" "Primeira compilação (uns 15 minutos)"
+            FIRST=0
+            echo "::group::Compilar $SHA"
+            if ! xcodebuild build-for-testing -project apps/ios/BodyFlow/BodyFlow.xcodeproj -scheme BodyFlow \
+                 -destination "id=$UDID" -derivedDataPath "$DD" -skipPackagePluginValidation -skipMacroValidation \
+                 > "$RUNNER_TEMP/build.log" 2>&1; then
+              grep -E "error:" "$RUNNER_TEMP/build.log" | sed 's#.*/apps/ios/#apps/ios/#' | sort -u | head -40 > "$OUT/erros-de-compilacao.txt"
+              echo "::endgroup::"; cat "$OUT/erros-de-compilacao.txt"
+              publish "$SHA" "erro-compilacao" "O código não compilou; veja erros-de-compilacao.txt"
+              continue
+            fi
+            echo "::endgroup::"
+            STEPS=$(grep -v '^\s*#' .preview/steps.txt | grep -v '^\s*$' | grep -v '^record$' | paste -sd ';' -)
+            REC=""
+            if grep -qx 'record' .preview/steps.txt; then
+              xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/video.mp4" & REC=$!; sleep 2
+            fi
+            rm -rf "$RUNNER_TEMP/r.xcresult"
+            TEST_RUNNER_PREVIEW_STEPS="$STEPS" xcodebuild test-without-building -project apps/ios/BodyFlow/BodyFlow.xcodeproj -scheme BodyFlow \
+              -destination "id=$UDID" -derivedDataPath "$DD" -only-testing:BodyFlowUITests/LivePreviewUITests \
+              -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/r.xcresult" > "$RUNNER_TEMP/test.log" 2>&1 || true
+            [ -n "$REC" ] && { kill -INT $REC; sleep 4; }
+            extract
+            grep -E "PREVIEW-AVISO|error|failed" "$RUNNER_TEMP/test.log" | head -20 >> "$OUT/avisos.txt" || true
+            N=$(ls "$OUT/prints" | wc -l | tr -d ' ')
+            publish "$SHA" "pronto" "$N prints em $(( $(date +%s) - T0 )) s"
+            echo "pronto: $SHA ($N prints)"
+          done
+          publish "$LAST" "encerrada" "Sessão encerrada; rode de novo para continuar"

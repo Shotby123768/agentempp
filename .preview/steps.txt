@@ -1,0 +1,10 @@
+# Passos da pré-visualização (um por linha). Veja LivePreviewUITests.swift.
+# Linha "record" grava vídeo durante os passos.
+launch:--ui-testing-prompt14-loaded
+wait:3
+shot:hoje
+tab:tab.registrar
+shot:registrar
+tap:register.refeicao
+wait:2
+shot:refeicao
