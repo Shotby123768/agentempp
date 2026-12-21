@@ -1,0 +1,1 @@
+2026-12-20 19:34:34.244 xcodebuild[45004:114451] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
